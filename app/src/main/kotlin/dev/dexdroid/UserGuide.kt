@@ -73,7 +73,9 @@ internal class UserGuide {
                         diagram(GuideDiagram.Kind.SPLIT),
                         bullets(
                             "Layout has the ratio, swap and fullscreen/restore controls. Drag the divider to resize. Layout choices are remembered.",
-                            "In Single, hold an app for a one-time orientation.",
+                            "Hold an app in Single, or its pane button in Split, to choose a one-time orientation.",
+                            "In Split, open Rotate and choose an app to rotate it inside its pane. Follow pane fills the pane. Portrait and landscape fit inside it.",
+                            "To set a launch orientation or scrolling before opening an app, go to Settings > App settings > Choose an app.",
                         ),
                         heading("If an app does not open"),
                         paragraph(
@@ -85,11 +87,15 @@ internal class UserGuide {
                     "Workspace shortcut",
                     R.drawable.ic_save,
                     listOf(
-                        heading("Save and add to Home screen"),
+                        heading("Save and restore"),
                         steps(
                             "Arrange one app or two split panes.",
                             "Open Settings > Workspace shortcut and choose Save current workspace.",
-                            "Choose Add to phone Home screen. The launcher may add the icon immediately or ask you to confirm. Check all Home screen pages.",
+                            "Tap Restore workspace on the phone or monitor to reopen the saved arrangement.",
+                        ),
+                        heading("Add a Home screen shortcut"),
+                        paragraph(
+                            "Choose Add to phone Home screen. The launcher may add the icon immediately or ask you to confirm. Check all Home screen pages."
                         ),
                         heading("If the icon does not appear"),
                         paragraph(
@@ -97,7 +103,7 @@ internal class UserGuide {
                         ),
                         heading("Restore and update"),
                         bullets(
-                            "Tap Restore workspace to replace the current monitor arrangement with the saved apps, empty panes, layout and rotation. The shortcut acknowledges startup while connecting.",
+                            "Restoring replaces the current monitor arrangement with the saved apps, empty panes, layout, pane orientations and monitor rotation. Status shows progress while connecting.",
                             "Use Update saved workspace to capture later changes explicitly.",
                             "Clear keeps the running arrangement. Remove any remaining Home screen icon manually in the phone launcher.",
                         ),
@@ -168,7 +174,7 @@ internal class UserGuide {
                         heading("Choose a scroll mode"),
                         bullets(
                             "Scroll chooses swipe or wheel and speed. Swipe is often better for paged readers.",
-                            "Settings also has pointer speed and scroll direction.",
+                            "Settings > Input has Pointer size, Pointer speed and Scroll direction.",
                         ),
                     ),
                 ),

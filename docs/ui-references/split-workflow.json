@@ -1,0 +1,187 @@
+{
+  "scope": "Selected synthetic Android 11 emulator captures from the split workflow development build. Author inspected. Pointer choice frames include the native selection transition. Private local reference only; no human golden approval or physical device claim.",
+  "product_apk_sha256": "fe98837d4c4078c10f565f88ddf9302ed1529ac6172e838e9af9ef97461a6a0c",
+  "runs": [
+    {
+      "suite": "input",
+      "archive_descriptor": "../../testresults/0.20.0/split-workflow/input/archive.json",
+      "archive_sha256": "72ee58131f43af42b2927941e6433c48a2943651bf5f6b658afaa00c14606686",
+      "captures": [
+        {
+          "path": "input/selected-captures/pointer-large.png",
+          "capture_utc": "2026-12-07T15:13:56+00:00",
+          "sha256": "205c00d989c39041d96bb3501194e166e08e4629601ad1f9123ff7c7adc31cad"
+        }
+      ]
+    },
+    {
+      "suite": "ui",
+      "archive_descriptor": "../../testresults/0.20.0/split-workflow/ui/archive.json",
+      "archive_sha256": "b9f9c8baa867af13ac2158b0052aae3815825f1fbc5d9d922fe1da7ae67c2114",
+      "captures": [
+        {
+          "path": "ui/selected-captures/phone-pointer-size.png",
+          "capture_utc": "2026-12-07T15:18:57+00:00",
+          "sha256": "647831ac42b9406b228b1f55c5520d2de7b8da42a07ef568baac68d05960c1cd"
+        }
+      ]
+    },
+    {
+      "suite": "monitor",
+      "archive_descriptor": "../../testresults/0.20.0/split-workflow/monitor/archive.json",
+      "archive_sha256": "ef60ab8abd9c4952be1b97675f21ff6e06419a613434ce20914012d88c7feae0",
+      "captures": [
+        {
+          "path": "monitor/selected-captures/pointer-size-r0.png",
+          "capture_utc": "2026-12-07T15:23:11+00:00",
+          "sha256": "3db39797de951566d4bc053dadadcc30337857df4130a53de4402e4e211c1e06"
+        },
+        {
+          "path": "monitor/selected-captures/pointer-size-r1.png",
+          "capture_utc": "2026-12-07T15:23:39+00:00",
+          "sha256": "1038f5431ef194891b4084f31787a9b76e2e4127ce66469defe4763f4e1234b0"
+        },
+        {
+          "path": "monitor/selected-captures/pointer-size-r2.png",
+          "capture_utc": "2026-12-07T15:24:07+00:00",
+          "sha256": "93f6287e271388b78cdea09a133000689c3fd8ac45f3f40ce30e99df5446e5ab"
+        },
+        {
+          "path": "monitor/selected-captures/pointer-size-r3.png",
+          "capture_utc": "2026-12-07T15:24:35+00:00",
+          "sha256": "6efc6ee370e192ff9f54fb202bbc59bb8756c4d6bdc5e69f07a432939af2e38c"
+        }
+      ]
+    },
+    {
+      "suite": "workspace",
+      "archive_descriptor": "../../testresults/0.20.0/split-workflow/workspace/archive.json",
+      "archive_sha256": "6cd699e8b666a2c3b8459d937c21b54bde217179feb1ba0d051887d6abdba6a2",
+      "captures": [
+        {
+          "path": "workspace/selected-captures/monitor-saved-r2.png",
+          "capture_utc": "2026-12-07T15:28:45+00:00",
+          "sha256": "070fec15c02184e8dfd9eb02038436bfc8c0488c8f85274c575c8664fd488fbe"
+        },
+        {
+          "path": "workspace/selected-captures/phone-cleared.png",
+          "capture_utc": "2026-12-07T15:29:18+00:00",
+          "sha256": "0cd6dd217aa3bdadf052150e603562cd2fcdb9aa5d8d3a6ecad4d811c9091d49"
+        }
+      ]
+    }
+  ],
+  "current_split_and_single": {
+    "scope": "Selected fixture-based physical Android 11 captures reviewed by the author. Private reference. No general visual baseline approval.",
+    "archive_descriptor": "../../testresults/0.21.0/verification/archive.json",
+    "archive_sha256": "3c751f5d9ad891b32d91b952ec83546784a3e1a75d752f6cfbe1c910230e8d96",
+    "runs": [
+      {
+        "suite": "split",
+        "run_id": "20261209T144014.649151Z",
+        "product_apk_sha256": "5be2346b63c03992a334216cc804d2e9b378d833a080e1d69681e8db1c2b91e3",
+        "captures": [
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/phone-layout-off.png",
+            "capture_utc": "2026-12-09T14:45:47.517595+00:00",
+            "sha256": "1c26d4f75b29c4e6073850e03d28a04bec37516612bf75d4d315264440420fb9"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/phone-layout-on.png",
+            "capture_utc": "2026-12-09T14:45:47.576169+00:00",
+            "sha256": "b53d6defdeabdad95fe113e027727a26e394ba7490f766c4521faeb62d864b63"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/phone-bound-apps.png",
+            "capture_utc": "2026-12-09T14:45:47.787089+00:00",
+            "sha256": "9c129d7a48a4f391ffd8b1b1a91c59daf2ed3a9eb33b249b5516cf6c7eaa4548"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/monitor-layout-r0.png",
+            "capture_utc": "2026-12-09T14:45:47.591694+00:00",
+            "sha256": "23912df936757be5b980700315daa260603c30ad530dd5be20c744dd4ce6a2cb"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/monitor-layout-r1.png",
+            "capture_utc": "2026-12-09T14:45:47.627565+00:00",
+            "sha256": "8966a8312ad34f3e8aec216a5fd3ff8900fcde7d7d454a91e570c1d31cd323a2"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/monitor-layout-r2.png",
+            "capture_utc": "2026-12-09T14:45:47.662432+00:00",
+            "sha256": "086e65304798654c0ccbc113986d7ee05f271fc8049cc7a8bddac21ac08044d1"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/monitor-layout-r3.png",
+            "capture_utc": "2026-12-09T14:45:47.716805+00:00",
+            "sha256": "7f88c9fd942a50ed8ca08fd0fcf8361a05877077e87e3b52b3e6d24a5e200e9c"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/monitor-bound-r0.png",
+            "capture_utc": "2026-12-09T14:45:47.606925+00:00",
+            "sha256": "d829eedea1fd1a8d80128ee96ce88fadc718b7ce6d4a64d67269154f49a454b5"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/monitor-bound-r1.png",
+            "capture_utc": "2026-12-09T14:45:47.646179+00:00",
+            "sha256": "de7a3716e9faa24a5c38c11e6787516ac690df96849cdf86fcaefd3d82585677"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/monitor-bound-r2.png",
+            "capture_utc": "2026-12-09T14:45:47.693782+00:00",
+            "sha256": "6a509f0a764e7f9eac1231af8d7f55f96e2fb27ff6f1fef963a446167b0a73e6"
+          },
+          {
+            "path": "20261209T144014.649151Z/split/split-acceptance/monitor-bound-r3.png",
+            "capture_utc": "2026-12-09T14:45:47.733834+00:00",
+            "sha256": "d2b5661d49725bd6681b4e17274121a939e8463544992cad49eec84a8a992e6f"
+          }
+        ]
+      },
+      {
+        "suite": "ui",
+        "run_id": "20261209T140547.098125Z",
+        "product_apk_sha256": "fde60bfd50847b9841734b7a2c6f476a4064d589869d2ab2e4625ce534b74793",
+        "captures": [
+          {
+            "path": "20261209T140547.098125Z/ui/submenu-acceptance/phone-rotation.png",
+            "capture_utc": "2026-12-09T14:06:35.083844+00:00",
+            "sha256": "0f9d3790c319e057bc57b89904771d3f2760c2b6f0f22bcb52618c66ce8c60e0"
+          },
+          {
+            "path": "20261209T140547.098125Z/ui/submenu-acceptance/phone-scroll.png",
+            "capture_utc": "2026-12-09T14:06:35.099864+00:00",
+            "sha256": "0d7c5643c45c7f36ed81bedd4dda115bc9272ac924323cfa80b49d4b0b0dd6b3"
+          },
+          {
+            "path": "20261209T140547.098125Z/ui/submenu-acceptance/phone-status-expanded.png",
+            "capture_utc": "2026-12-09T14:06:35.283524+00:00",
+            "sha256": "439ec6e953a0c53144a84c648646ef27d5e254b2a32f472538bea6a5acccffa7"
+          }
+        ]
+      },
+      {
+        "suite": "monitor",
+        "run_id": "20261209T140635.853264Z",
+        "product_apk_sha256": "fde60bfd50847b9841734b7a2c6f476a4064d589869d2ab2e4625ce534b74793",
+        "captures": [
+          {
+            "path": "20261209T140635.853264Z/monitor/menu-text-acceptance/rotation.png",
+            "capture_utc": "2026-12-09T14:09:12.942817+00:00",
+            "sha256": "6f809eac373940687d51ce4245f5fee13bb75ccf6398ddb4880867ffc089fc94"
+          },
+          {
+            "path": "20261209T140635.853264Z/monitor/menu-text-acceptance/scroll.png",
+            "capture_utc": "2026-12-09T14:09:12.963070+00:00",
+            "sha256": "d719ffbc3ef4893389248f0a8ed73827ae13554a3e4564be0a444b8c7c465637"
+          },
+          {
+            "path": "20261209T140635.853264Z/monitor/menu-text-acceptance/status-expanded-r0.png",
+            "capture_utc": "2026-12-09T14:09:13.028964+00:00",
+            "sha256": "c5733d5f17db9e074ec344f4052f16f1276e1612fa6d35fc2edfd070089e559a"
+          }
+        ]
+      }
+    ]
+  }
+}

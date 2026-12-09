@@ -17,6 +17,11 @@
 - Remaining ambiguity and independent work that may continue:
 - Settled spec/design/acceptance consequences; material departure review:
 
+## Feature interactions (when applicable)
+
+| Interaction and source | Current behavior or gap | Expected behavior or open decision | Acceptance and evidence |
+| --- | --- | --- | --- |
+
 ## Architecture preflight
 
 - Impact: affected owners/contracts/invariants, or N/A with source-based reason.

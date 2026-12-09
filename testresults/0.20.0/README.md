@@ -16,3 +16,12 @@ Each local index links verified private archive descriptors and states exact
 source/test APK scope. Retained until separately removed, no raw device upload.
 The release workflow generates its own current host reports, checksums and
 evidence ZIP as public release assets; it does not ingest these private bundles.
+
+[Split workflow development follow-up](split-workflow/summary.md) records the
+later local build with in-app Restore and pointer sizing under the same version
+name. Its APKs and checks are separate from the published release. The [pane
+orientation follow-up](split-workflow/pane-orientation/summary.md) records the
+later split and workspace emulator checks.
+
+[Android 16 hardware smoke test](split-workflow/android16-smoke/summary.md) records
+the verified split orientation, launch, workspace restore and pointer flows.

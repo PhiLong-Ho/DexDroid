@@ -19,6 +19,12 @@ Source entry points: [MainActivity.kt](../../../app/src/main/kotlin/dev/dexdroid
 before changing behavior; this page is a high-level map, not an exhaustive call graph.
 Custom cursor idleness is modeled by [PointerIdle.kt](../../../app/src/main/kotlin/dev/dexdroid/PointerIdle.kt);
 SessionService owns its main-thread deadline, fade and rendering lifetime.
+The shared Pointer size panel writes the service's bounded size preference. A
+[PointerGlyph](../../../app/src/main/kotlin/dev/dexdroid/PointerGlyph.kt) draws
+the same arrow silhouette in the menu preview and physical monitor overlay. The
+overlay translates its tip to the existing mapped hit point, rotates it with the
+desktop and scales it using the physical shorter edge. Its size does not enter
+coordinate mapping, native injection or idle timing.
 Raw Pad contacts retain an opaque hold identity until final release/cancel,
 independently of recognizer resets and injected/controller contacts. An old Pad
 cannot release a newer hold, including after service recreation. The final
@@ -39,7 +45,9 @@ flowchart TB
     Lease --> Idle[PointerIdle activity revision and contact leases]
     Owner --> Idle
     Idle --> Timer[One service main-thread deadline]
-    Timer --> Cursor[Current monitor cursor opacity]
+    Timer --> Cursor[Current monitor arrow size and opacity]
+    Size[Shared Pointer size panel] --> Pref[Session pointer-size preference]
+    Pref --> Cursor
     Monitor[Monitor touch, mouse and keyboard] --> Modal{Menu, taskbar or edge navigation?}
     Modal -->|Yes| Shell[MonitorShell and local search keyboard]
     Shell --> Editor[Apps search: editable selection and native text keys; no system IME input connection]
@@ -48,7 +56,9 @@ flowchart TB
     Geometry --> Dispatch[Session dispatch or bounded split input]
     Bridge -.-> Validation[ShellCommandResult validates exit and line-leading errors]
     Dispatch --> Bridge[Shell event relay]
-    Bridge --> Legacy[Android 11 owned-task focus and readiness]
+    Bridge -->|Android 11 Single monitor touch| SingleTouch[Read-only top task and native window check]
+    SingleTouch --> App[Native app input window]
+    Bridge --> Legacy[Android 11 Split input and keyboard readiness]
     Legacy --> App[Native app input window]
     Bridge -->|Modern Android| App
     App -->|Rejected initial DOWN only| Modern[ModernInputWindow stable owned target and current windows]
@@ -75,8 +85,32 @@ sequenceDiagram
     else App contact
         M->>S: Route physical contact
         S->>S: Cancel phone contact and capture target and geometry
-        S->>D: Mapped DOWN then MOVE and UP or CANCEL
-        opt Android 11 target changed or keyboard input
+        S->>S: Queue mapped DOWN then MOVE and UP or CANCEL
+        alt Android 11 Single physical monitor touch
+            S->>S: Refuse new DOWN when congested and drop expired queued DOWN
+            S->>D: Forward contact to the current display helper
+            D->>D: Capture the visible top task within the original DOWN deadline
+            D->>D: Join eligible dispatcher window to exact WMS owner, then recheck the top task
+            alt The same native target is ready
+                D->>S: Recheck the contact's cancellation revision before DOWN
+                alt Contact is still authorized
+                    D->>D: Submit original mapped DOWN once without focus change
+                else Contact was canceled while pending
+                    D->>D: Suppress DOWN and its continuation
+                end
+            else Changed target or missing evidence
+                D->>D: Suppress this contact through release or cancellation
+            end
+            opt DOWN was admitted and a non-cancel continuation arrives
+                D->>S: Recheck the same authorization before submitting the event
+                alt Contact revoked
+                    D->>D: Send one CANCEL with the last submitted pointer set
+                else Contact still current
+                    D->>D: Submit the continuation
+                end
+            end
+        else Android 11 Split target changed or keyboard input
+            S->>D: Forward app input through the pane owner
             D->>D: Focus existing owned task without Recents
             D->>D: Validate display, top task, component and UID
             D->>D: Check owned visible native window on worker
@@ -116,7 +150,29 @@ sequenceDiagram
 
 ## Change and verification boundaries
 
-Fit bars reject touches; physical contact wins over phone input and hides the pointer. Preserve pointer IDs, down-times, key ownership and cancellation ordering. Android 11 focus arbitration is separate from modern independent focus. The generic session queue is not globally bounded; only the split queue has an explicit 64-event bound.
+Fit bars reject touches; physical contact wins over phone input and hides the pointer. Preserve pointer IDs, down-times, key ownership and cancellation ordering. Android 11 focus arbitration is separate from modern independent focus. The session rejects new legacy Single contacts when its shared queue reaches 32 entries. The dedicated Split queue has a 64-event bound.
+
+[AppScrollPanel.kt](../../../app/src/main/kotlin/dev/dexdroid/AppScrollPanel.kt)
+uses the same saved controls on both surfaces. The session checks the original
+package, display, workspace and app owner on each write. In Split, the selection
+generation advances when the selected pane changes. Returning to the same pane
+does not restore the old editor. The gesture path keeps its own ownership and
+cancellation rules.
+
+```mermaid
+sequenceDiagram
+    participant UI as Scrolling panel
+    participant S as SessionService
+    participant P as App preferences
+    UI->>S: Capture named package, owner and selection generation
+    UI->>S: Set one scrolling preference
+    alt Owner and selection generation still match
+        S->>P: Update the requested mode or speed
+        S-->>UI: Refresh saved value
+    else Owner or selection generation changed
+        S-->>UI: Disable the stale editor and show how to reopen
+    end
+```
 
 [LegacyInputWindow.kt](../../../app/src/main/kotlin/dev/dexdroid/LegacyInputWindow.kt)
 focuses an existing task without Recents activation. Native child/Up/Back navigation
@@ -124,8 +180,18 @@ must preserve phone foreground choice; root exit clears only that pane. Readines
 queries remain off the UI thread. Legacy key admission does not require the ROM
 FocusedWindows list to include the native display: targeted keys can be delivered
 while it names only the phone. Keyboard input still focuses and revalidates the
-owned task. Cancellation ownership uses the separate strict focused() predicate. The polling deadline is not a strict end-to-end
-latency limit because native queries have their own bounds.
+owned task. Cancellation ownership uses the separate strict focused() predicate.
+Single physical touch checks the opaque native window identity across dispatcher and
+WindowManager dumps, then confirms the current display, task, component, and UID.
+Its 500 ms admission budget starts with the original DOWN and includes time spent in
+the session queue. [MonitorTouchReadback.kt](../../../app/src/main/kotlin/dev/dexdroid/MonitorTouchReadback.kt)
+bounds local dumpsys waits and cleans up their private temporary output.
+The helper checks a memory-only session callback immediately before DOWN and
+again before each non-cancellation continuation. The callback is the decision
+point for sending that event. Shared
+cancellation retires completed pairs still in the queue as well as held contacts.
+Once a DOWN is admitted, an obsolete queued continuation becomes CANCEL on that
+same input route so a queued UP cannot complete a canceled press.
 
 [ModernInputWindow.kt](../../../app/src/main/kotlin/dev/dexdroid/ModernInputWindow.kt)
 and [ModernInputWindowState.kt](../../../app/src/main/kotlin/dev/dexdroid/ModernInputWindowState.kt)

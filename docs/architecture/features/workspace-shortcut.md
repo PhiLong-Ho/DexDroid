@@ -19,14 +19,16 @@ and [WorkspaceRestore](../../../app/src/main/kotlin/dev/dexdroid/WorkspaceRestor
 capacity-one main-thread sequence. [WorkspaceSnapshot](../../../app/src/main/kotlin/dev/dexdroid/WorkspaceSnapshot.kt)
 is versioned value data, not a task/process/content snapshot. A private top Activity
 is resolved to an enabled public launcher entry before save; all entries are checked
-again before replacement. Both panels use the same owner and values.
+again before replacement. Both panels use the same owner and values. Version 2
+adds the committed orientation of each occupied pane. Version 1 resolves to
+Follow pane. Profile defaults are independent of the saved arrangement.
 
 ```mermaid
 flowchart LR
     Launcher[Phone pinned shortcut] --> Entry[Private WorkspaceShortcutActivity]
     Entry --> Owner[Service-owned WorkspaceShortcut]
-    Phone[Phone Settings panel] --> Owner
-    Monitor[Monitor Settings panel] --> Owner
+    Phone[Phone Settings panel] -->|Save, restore, pin or clear| Owner
+    Monitor[Monitor Settings panel] -->|Save, restore, pin or clear| Owner
     Owner --> Store[One private WorkspaceSnapshot]
     Owner --> Check[One off-main launcher eligibility check]
     Owner --> Capture[Serial session worker confirms owned-display occupancy]
@@ -57,7 +59,7 @@ sequenceDiagram
         W-->>C: Entries or recovery
         C->>C: Commit only if ownership/layout/epoch still current
     end
-    U->>C: Explicit saved activation
+    U->>C: Restore in Settings or tap the pinned shortcut
     C->>R: One immutable snapshot
     R->>W: Validate every launch entry
     W-->>R: Current success or actionable failure
@@ -74,8 +76,8 @@ sequenceDiagram
         S->>H: Create/configure fresh owned displays
         H-->>R: Current layout completion
         loop Occupied panes, selected app last
-            R->>S: Existing targeted launch
-            S->>H: Existing placement/foreground verification
+            R->>S: Targeted launch with captured pane orientation
+            S->>H: Stage fitted producer then verify native placement
             H-->>R: Success/failure with current owner
         end
         R->>S: Apply final selection and maximization
@@ -124,6 +126,9 @@ sequenceDiagram
   back. Coalesced pending taps and a bounded deadline prevent accumulated replay.
 - UI requests pinning on the phone through Android's launcher, which may add directly or ask
   for confirmation, and reports request versus installation honestly.
+- The shared Settings Restore action calls the owner directly and works without
+  pinning. The monitor host can be replaced during restoration, so progress and
+  results belong to the service.
   Clear does not claim to remove a launcher-owned icon. New runtime state never survives process death.
 - Shared status keeps an ephemeral restore notice and full last result independently of routine
   service reports. Active notices persist; terminal notices expire once after ten seconds.

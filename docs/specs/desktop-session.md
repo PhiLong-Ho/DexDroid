@@ -90,6 +90,8 @@ distinguish actual host type.
   instrumentation or menu input masking native background-return restrictions.
   The authorized shell focuses only the captured existing display-0 controller;
   no app Intent, new controller or arbitrary/shared task return is allowed.
+  On Android 11 the primary helper that created the desktop requests no enter
+  or exit animation for the existing task return.
 - **FR-023** (DX-COMPAT-001): Compatibility MUST be exercised on identified Android
   16/17 emulator builds while retaining Android 11 support, modern target/service
   declarations, safe insets/Back, truthful app placement, private child navigation

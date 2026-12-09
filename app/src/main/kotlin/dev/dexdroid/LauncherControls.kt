@@ -4,20 +4,26 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Color
 import android.view.*
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.*
-import java.util.ArrayList
 
 /** Shared launcher mode/actions; each menu owns a session-scoped choice, never a display ID. */
-class LauncherControls(private val session: SessionService?, context: Context?, pane: Int) {
+class LauncherControls(
+    private val session: SessionService?,
+    context: Context?,
+    pane: Int,
+    val bound: Boolean = false,
+) {
     private val style: ControllerStyle?
     private var choice: SessionService.AppSelection? = null
     private var modeOrigin: SessionService.AppSelection? = null
     private var modeWorkspace: SplitWorkspace? = null
     private var requestedMode: Int = 0
-    private val modes: MutableList<Button?> = ArrayList<Button?>()
+    private var modes: LayoutModeControls? = null
     private var changingMode: Boolean = false
     private var closed: Boolean = false
     private var lastMode: Int = -1
+    private var lastCurrent: Boolean? = null
     private var revision: Int = 0
     private var changed: Runnable? = Runnable {}
     private var container: LinearLayout? = null
@@ -38,50 +44,52 @@ class LauncherControls(private val session: SessionService?, context: Context?, 
 
     fun addModes(parent: LinearLayout) {
         container = parent
-        modes.clear()
-        val row = LinearLayout(style!!.context)
-        row.setTag("launcher-modes")
-        parent.addView(row, LinearLayout.LayoutParams(-1, -2))
-        val names = arrayOf<String?>("Single", "Left/right", "Up/down")
-        for (i in names!!.indices) {
-            val mode = i
-            val button = style!!.button(row, names!![i], { mode(mode) })
-            button.setTag("launcher-mode-" + i)
-            (button.getLayoutParams() as LinearLayout.LayoutParams).height = style!!.dp(48f)
-            modes.add(button)
-        }
+        if (!bound) modes = LayoutModeControls(parent, style!!, session!!, "launcher", ::mode)
     }
+
+    fun title(): String =
+        choice
+            ?.let { it.workspace?.panePosition(it.pane) }
+            ?.takeIf { bound }
+            ?.let { position ->
+                val label =
+                    when (position) {
+                        "Up" -> "upper"
+                        "Down" -> "lower"
+                        else -> position.lowercase(java.util.Locale.ROOT)
+                    }
+                "Open in $label pane"
+            } ?: "Open on monitor"
+
+    fun hint(): String =
+        when {
+            !current() && !changingMode -> "Destination changed. Reopen Apps."
+            session!!.busy -> "Updating layout…"
+            session.splitEnabled() && !bound -> "Choose a pane · Hold for a one-time orientation"
+            else -> "Tap to launch · Hold for a one-time orientation"
+        }
 
     fun onChanged(callback: Runnable?) {
         changed = callback
         refresh()
     }
 
-    private fun mode(): Int {
-        return if (session!!.split == null) 0 else if (session!!.split!!.state().vertical) 2 else 1
-    }
-
     private fun mode(requested: Int) {
-        if (
-            (!current() ||
-                session!!.busy ||
-                session!!.awaitingConfirmation() ||
-                session!!.id < 0 ||
-                ((requested == mode() &&
-                    (session!!.split == null || session!!.split!!.state().maximized < 0))))
-        )
-            return
+        if (bound || !current() || !session!!.shouldChangeLayoutMode(requested)) return
         revision++
         modeOrigin = choice
         requestedMode = requested
         session!!.finishAppSelection(choice)
         choice = null
-        if (requested == 0) session!!.split!!.end()
-        else if (session!!.split == null) session!!.enableSplit(requested == 2)
-        else session!!.split!!.direction(requested == 2)
+        session.changeLayoutMode(requested)
         modeWorkspace = if (requested == 0) null else session!!.split
         changingMode = true
         refresh()
+    }
+
+    internal fun releasePreview() {
+        holdPreview = false
+        session!!.previewAppSelection(choice, false)
     }
 
     fun refresh() {
@@ -91,36 +99,18 @@ class LauncherControls(private val session: SessionService?, context: Context?, 
             changingMode = false
             if (
                 (session!!.split == modeWorkspace &&
-                    mode() == requestedMode &&
+                    session.layoutMode() == requestedMode &&
                     (session!!.split == null || session!!.split!!.state().maximized < 0))
             )
                 choice = session!!.resumeAppSelection(modeOrigin)
             modeOrigin = null
             completed = true
         }
-        val mode = mode()
-        for (i in modes.indices) {
-            val button = modes.get(i)
-            val selected = i == mode
-            if (button!!.isSelected() != selected) {
-                button!!.setTextColor(if (selected) Color.BLACK else Color.WHITE)
-                button!!.setBackground(
-                    style!!.ripple(style!!.surface(if (selected) 240 else 20, 10, 45))
-                )
-            }
-            button!!.setSelected(selected)
-            button!!.setContentDescription(
-                button!!.getText()!!.toString() + (if (selected) ", selected" else ", off")
-            )
-            button!!.setEnabled(
-                (current() &&
-                    !session!!.busy &&
-                    !session!!.awaitingConfirmation() &&
-                    session!!.id >= 0)
-            )
-        }
-        if (mode != lastMode || completed) {
+        val mode = session!!.layoutMode()
+        modes?.refresh(current())
+        if (mode != lastMode || completed || current() != lastCurrent) {
             lastMode = mode
+            lastCurrent = current()
             changed!!.run()
             if (container != null) {
                 container!!.requestLayout()
@@ -136,7 +126,8 @@ class LauncherControls(private val session: SessionService?, context: Context?, 
 
     fun preview(position: Int, pressed: Boolean) {
         if (!current()) return
-        if (pressed && !session!!.busy && !session!!.awaitingConfirmation()) {
+        if (pressed) holdPreview = false
+        if (pressed && !bound && !session!!.busy && !session!!.awaitingConfirmation()) {
             choice = session!!.beginAppSelection(pane(position), false)
         }
         session!!.previewAppSelection(choice, pressed)
@@ -148,13 +139,31 @@ class LauncherControls(private val session: SessionService?, context: Context?, 
             return false
         }
         // Accessibility/keyboard clicks also capture an explicit current spatial destination.
-        if (choice!!.pane != pane(position))
+        holdPreview = false
+        if (!bound && choice!!.pane != pane(position))
             choice = session!!.beginAppSelection(pane(position), false)
         return session!!.launchSelection(choice, app, rotation)
     }
 
-    fun appRow(app: AppCatalog.Entry, orientation: String?, success: Runnable?): View {
+    internal fun appRow(
+        app: AppCatalog.Entry,
+        orientation: String?,
+        success: Runnable?,
+        chooseOrientation: (AppCatalog.Entry, SessionService.AppSelection) -> Unit,
+    ): View {
         val rowRevision = revision
+        if (bound) {
+            val label = DestinationButton(style!!.context, 0)
+            label.setAllCaps(false)
+            label.text =
+                label.context.getString(R.string.launch_bound_app_row, app.name, orientation)
+            label.setTag("app." + app.component!!.packageName)
+            style.appCard(label, app.icon)
+            label.isEnabled = current()
+            label.contentDescription = "${app.name} · ${title()}"
+            bindLaunch(label, app, 0, title(), rowRevision, success, chooseOrientation)
+            return label
+        }
         val label = style!!.label(app.name + "\n" + orientation, 14)
         style!!.appCard(label, app.icon)
         if (!session!!.splitEnabled()) {
@@ -174,15 +183,8 @@ class LauncherControls(private val session: SessionService?, context: Context?, 
             val target =
                 if (vertical) (if (i == 0) "Up" else "Down") else (if (i == 0) "Left" else "Right")
             val button =
-                style!!.button(
-                    row,
-                    target,
-                    {
-                        if ((rowRevision == revision && launch(app.component, null, position)))
-                            success!!.run()
-                    },
-                    DestinationButton(style!!.context, position),
-                )
+                style!!.button(row, target, {}, DestinationButton(style!!.context, position))
+            bindLaunch(button, app, position, target, rowRevision, success, chooseOrientation)
             button.setTag("launch." + app.component!!.getPackageName() + "." + i)
             button.setContentDescription(
                 "Open " + app.name + " " + target.lowercase(java.util.Locale.ROOT!!)
@@ -194,6 +196,66 @@ class LauncherControls(private val session: SessionService?, context: Context?, 
         }
         return row
     }
+
+    private fun bindLaunch(
+        button: Button,
+        app: AppCatalog.Entry,
+        position: Int,
+        target: String,
+        rowRevision: Int,
+        success: Runnable?,
+        chooseOrientation: (AppCatalog.Entry, SessionService.AppSelection) -> Unit,
+    ) {
+        button.setOnClickListener {
+            if (rowRevision == revision && launch(app.component, null, position)) success?.run()
+        }
+        val openOrientations = {
+            if (
+                rowRevision == revision &&
+                    current() &&
+                    !session!!.busy &&
+                    session.split?.paneChanging() != true
+            ) {
+                if (!bound) choice = session.beginAppSelection(pane(position), false)
+                choice?.let {
+                    holdPreview = true
+                    session.previewAppSelection(it, true)
+                    chooseOrientation(app, it)
+                }
+            }
+        }
+        button.setOnLongClickListener {
+            openOrientations()
+            true
+        }
+        button.accessibilityDelegate =
+            object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(
+                    host: View,
+                    info: AccessibilityNodeInfo,
+                ) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
+                    info.addAction(
+                        AccessibilityNodeInfo.AccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_LONG_CLICK,
+                            "Choose launch orientation for " + app.name + " · " + target,
+                        )
+                    )
+                }
+            }
+        button.setOnKeyListener { _, key, event ->
+            if (
+                (key == KeyEvent.KEYCODE_ENTER || key == KeyEvent.KEYCODE_DPAD_CENTER) &&
+                    event.isShiftPressed
+            ) {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) openOrientations()
+                true
+            } else false
+        }
+    }
+
+    private var holdPreview = false
 
     private inner class DestinationButton(context: Context?, private val position: Int) :
         Button(context) {
@@ -207,7 +269,8 @@ class LauncherControls(private val session: SessionService?, context: Context?, 
 
         public override fun setPressed(pressed: Boolean) {
             super.setPressed(pressed)
-            if (ready && rowRevision == revision) preview(position, pressed)
+            if (ready && rowRevision == revision && (pressed || !isLongClickable || !holdPreview))
+                preview(position, pressed)
         }
     }
 }

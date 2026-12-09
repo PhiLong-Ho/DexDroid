@@ -2,6 +2,7 @@ package dev.dexdroid
 
 import android.content.*
 import android.os.*
+import java.io.File
 import java.util.*
 
 /** Shell-worker-only task activation/readiness; never waits on either UI thread. */
@@ -20,6 +21,8 @@ constructor(
     private var component: String? = ""
     private var hasTask: Boolean = false
     private var readyUid: Int = -1
+
+    private data class TouchTarget(val task: Int, val component: ComponentName, val uid: Int)
 
     fun interface Command {
         @Throws(Exception::class) fun run(vararg args: String?): String?
@@ -75,8 +78,7 @@ constructor(
         return api!!.getMethod("getAllStackInfos").invoke(tasks) as List<*>?
     }
 
-    @Throws(Exception::class)
-    fun ready(keyboard: Boolean): Boolean {
+    private fun topRoot(requireVisible: Boolean = false): Any? {
         var chosen: Any? = null
         var visibleChosen = false
         for (root in roots()!!) {
@@ -91,12 +93,67 @@ constructor(
             } catch (optional: NoSuchFieldException) {
                 /* Legacy ROM field is optional. */
             }
+            if (requireVisible && !visible) continue
 
             if (chosen == null || (visible && !visibleChosen)) {
                 chosen = root
                 visibleChosen = visible
             }
         }
+        return chosen
+    }
+
+    private fun touchTarget(): TouchTarget? {
+        val root = topRoot(requireVisible = true) ?: return null
+        val type = root.javaClass
+        val ids = type.getField("taskIds").get(root) as IntArray
+        val top = type.getField("topActivity").get(root) as ComponentName
+        val uid = context!!.packageManager.getApplicationInfo(top.packageName, 0).uid
+        return TouchTarget(ids.last(), top, uid)
+    }
+
+    /** Single monitor touch observes the current native target without changing Android focus. */
+    fun readyForTouch(downTime: Long): Boolean {
+        val deadline = downTime + MonitorTouchReadback.CONTACT_BUDGET_MS
+        if (SystemClock.uptimeMillis() !in downTime until deadline) return false
+        val target = touchTarget() ?: return false
+        while (SystemClock.uptimeMillis() < deadline) {
+            val windows =
+                InputWindowState.touchWindows(touchReport(deadline, "input"), display, target.uid)
+            val ready =
+                windows.isNotEmpty() &&
+                    InputWindowState.hasTaskWindow(
+                        touchReport(deadline, "window", "windows"),
+                        windows,
+                        display,
+                        target.task,
+                        target.component.flattenToString(),
+                        target.component.flattenToShortString(),
+                        target.uid,
+                    )
+            if (touchTarget() != target) return false
+            val remaining = deadline - SystemClock.uptimeMillis()
+            if (remaining <= 0) return false
+            if (ready) return true
+            Thread.sleep(minOf(remaining, 12))
+        }
+        return false
+    }
+
+    private fun touchReport(deadline: Long, vararg service: String): String? {
+        val remaining = deadline - SystemClock.uptimeMillis()
+        return MonitorTouchReadback.capture(File("/data/local/tmp"), minOf(remaining, 180)) { output
+            ->
+            ProcessBuilder("/system/bin/dumpsys", "-T", minOf(remaining, 145).toString(), *service)
+                .redirectErrorStream(true)
+                .redirectOutput(output)
+                .start()
+        }
+    }
+
+    @Throws(Exception::class)
+    fun ready(keyboard: Boolean): Boolean {
+        val chosen = topRoot()
         hasTask = chosen != null
         if (!hasTask) {
             component = ""

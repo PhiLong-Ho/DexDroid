@@ -47,12 +47,16 @@ SCREEN_DIRS = {
 
 
 def instrumentation_passed(output, exit_code):
+    pass_lines = r"^(?:INSTRUMENTATION_(?:RESULT|STATUS): stream=)?PASS [^\r\n]*"
+    other_output = re.sub(pass_lines, "", output, flags=re.M)
     return (
         exit_code == 0
         and re.search(r"^INSTRUMENTATION_CODE:\s*-1\s*$", output, re.M) is not None
-        and re.search(r"(?:^|stream=)PASS ", output, re.M) is not None
+        and re.search(pass_lines, output, re.M) is not None
         and re.search(
-            r"\bFAIL(?:ED|URE)?\b|INSTRUMENTATION_(?:FAILED|ABORTED)|Process crashed", output, re.I
+            r"\bFAIL(?:ED|URE)?\b|INSTRUMENTATION_(?:FAILED|ABORTED)|Process crashed",
+            other_output,
+            re.I,
         )
         is None
     )

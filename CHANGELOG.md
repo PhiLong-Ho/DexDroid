@@ -25,6 +25,25 @@ Verification details and raw evidence live in [testresults](testresults/README.m
 - Organized historical logs and selected visual evidence under versioned
   `testresults/` folders; new device runs use version/timestamp directories.
 
+## [0.21.0]
+
+- Rotate either split app independently with Follow pane, portrait, landscape and
+  flipped options. Keep whole-monitor rotation in its own control.
+- On Android 11, prepare the remaining app’s input window before forwarding the
+  first monitor tap after another app moves to the phone.
+- Use the same mode choices in Apps and Layout. A named pane opens its own
+  picker, and Rotate keeps monitor choices in the same place across modes.
+- Hold an app’s split destination for a one-time orientation, with keyboard and
+  accessibility actions and retained launcher search on Back.
+- Configure launch orientation and scrolling in App settings for any installed app,
+  including when it has not been opened on the monitor.
+- Restore saved workspaces from Settings on either screen and retain each pane’s
+  orientation in the saved layout.
+- Resize the touchpad’s black arrow with a white outline. See the
+  [release scope and verification](docs/changes/release-0.21.0.md).
+- Request the return to the existing phone window without animation on Android 11
+  when stopping the desktop.
+
 ## [0.20.0]
 
 - Add optional true phone-screen off with explicit restoration from monitor Controls,

@@ -79,6 +79,12 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         }
 
     private var pendingApp: ComponentName? = null
+    private var pendingDestination: SessionService.AppSelection? = null
+    private var paneApp: PaneApp? = null
+    private var scrollEditorTarget: SessionService.ScrollEditorTarget? = null
+    private var profileApp: AppCatalog.Entry? = null
+    private var profileQuery = ""
+    private val appListStates = mutableMapOf<String, android.os.Parcelable>()
     private var pendingAppName: String? = ""
 
     init {
@@ -152,7 +158,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         return idle != null && idle!!.getVisibility() == View.VISIBLE
     }
 
-    private fun hit(x: Float, y: Float): Boolean {
+    internal fun hit(x: Float, y: Float): Boolean {
         return page != "closed" ||
             transitioning ||
             (idleVisible() && session!!.viewport().containsApp(x, y)) ||
@@ -597,19 +603,21 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         launcherQuery = ""
         settingsQuery = ""
         discardViewState = true
-        chooseApp(0)
+        chooseApp(0, bound = false)
     }
 
     private fun finishAppSelection() {
         if (launcherActions != null) launcherActions!!.close()
         launcherActions = null
+        pendingDestination = null
+        pendingApp = null
     }
 
-    fun chooseApp(pane: Int) {
+    fun chooseApp(pane: Int, bound: Boolean = true) {
         val opening = !isOpen
         if (session!!.splitEnabled()) session!!.cancelInput()
         finishAppSelection()
-        launcherActions = LauncherControls(session!!, context, pane)
+        launcherActions = LauncherControls(session!!, context, pane, bound)
         if (!launcherActions!!.current()) return
         navigation.open("home")
         page = "home"
@@ -621,6 +629,12 @@ class MonitorShell(private val session: SessionService?, private val displayCont
 
     fun show(next: String) {
         val opening = !isOpen
+        if (next == "scroll" && page != "scroll")
+            scrollEditorTarget = session!!.scrollEditorTarget()
+        if (next == "app-profile-picker" && page != "app-profile") {
+            profileQuery = ""
+            appListStates.remove(next)
+        }
         if (next == "shizuku") session!!.refreshShizukuState()
         if (next == "controls") {
             navigation.clear()
@@ -640,6 +654,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
     }
 
     fun close() {
+        appListStates.clear()
         settingsSearch?.close()
         settingsSearch = null
         session!!.invalidateNativeKeyboardMenuFocus(this)
@@ -712,6 +727,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
             return
         }
         if (next != "home" && next != "app-rotation") finishAppSelection()
+        if (next == "home") launcherActions?.releasePreview()
         page = next
         build()
         enter()
@@ -1022,10 +1038,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         hint.setPadding(0, dp(10f), 0, dp(10f))
         hint.setTag("monitor-app-target")
         hint.setTextColor(Color.LTGRAY)
-        hint.setText(
-            if (session!!.splitEnabled()) "Choose Left/Right or Up/Down beside an app"
-            else "Tap to launch · Hold for a one-time orientation"
-        )
+        hint.text = launcher.hint()
         parent!!.addView(hint)
         val loading = style!!.CatalogStatus("monitor-app-loading")
         parent!!.addView(loading, LinearLayout.LayoutParams(-1, -2))
@@ -1051,27 +1064,20 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                     val app = filtered.get(p)
                     return launcher!!.appRow(
                         app!!,
-                        (if (
-                            session!!.prefs!!.contains("app." + app!!.component!!.getPackageName())
-                        )
-                            rotations!![
-                                session!!
-                                    .prefs!!
-                                    .getInt("app." + app!!.component!!.getPackageName(), 0)]
-                        else "Session orientation"),
+                        session!!.launchOrientationLabel(app.component!!, rotations!!),
                         Runnable({ this@MonitorShell.close() }),
+                        { entry, destination ->
+                            pendingApp = entry.component
+                            pendingDestination = destination
+                            pendingAppName = entry.name
+                            show("app-rotation")
+                        },
                     )
                 }
             }
         list.setAdapter(adapter)
         launcher!!.onChanged(Runnable({ adapter.notifyDataSetChanged() }))
-        updates.add({
-            hint.setText(
-                if (session!!.busy) "Updating layout…"
-                else if (session!!.splitEnabled()) "Choose Left/Right or Up/Down beside an app"
-                else "Tap to launch · Hold for a one-time orientation"
-            )
-        })
+        updates.add({ hint.text = launcher.hint() })
         parent!!.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         searchKeyboard =
             MonitorSearchKeyboard(
@@ -1083,12 +1089,18 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         list.setOnItemClickListener({ p, v, index, id ->
             val app = filtered.get(index)
             session!!.log("Monitor launcher selection: " + app!!.component!!.flattenToShortString())
-            if (!session!!.splitEnabled() && launcher!!.launch(app!!.component, null, 0)) close()
+            if (
+                !launcher.bound &&
+                    !session!!.splitEnabled() &&
+                    launcher.launch(app!!.component, null, 0)
+            )
+                close()
         })
         list.setOnItemLongClickListener({ p, v, index, id ->
-            if (session!!.splitEnabled() || !launcher!!.current())
+            if (launcher.bound || session!!.splitEnabled() || !launcher.current())
                 return@setOnItemLongClickListener true
             val app = filtered.get(index)
+            pendingDestination = null
             pendingApp = app!!.component
             pendingAppName = app!!.name
             show("app-rotation")
@@ -1144,6 +1156,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                 list.onRestoreInstanceState(position)
             })
         search.setText(launcherQuery)
+        appListStates["home"]?.let(list::onRestoreInstanceState)
     }
 
     private fun stopCatalog() {
@@ -1162,7 +1175,10 @@ class MonitorShell(private val session: SessionService?, private val displayCont
             if (searchEditor != null) {
                 if (renderedPage == "settings") settingsQuery = searchEditor!!.text.toString()
                 else if (renderedPage == "home") launcherQuery = searchEditor!!.text.toString()
+                else if (renderedPage == "app-profile-picker")
+                    profileQuery = searchEditor!!.text.toString()
             }
+            searchResults?.onSaveInstanceState()?.let { appListStates[renderedPage.orEmpty()] = it }
         }
         discardViewState = false
         contentScroll = null
@@ -1269,10 +1285,14 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                     else if (page == "layout") "Layout"
                     else if (page == "audio") "Audio output"
                     else if (page == "debugging-off") "Turn off Developer Mode"
-                    else if (page == "home") "Open on monitor"
+                    else if (page == "home") launcherActions?.title() ?: "Open on monitor"
                     else if (page == "controls") "DexDroid"
-                    else if (page == "rotation") "Monitor orientation"
+                    else if (page == "rotation") "Rotate"
+                    else if (page == "pane-orientation") paneApp?.label
+                    else if (page == "app-profile-picker") "Choose an app"
+                    else if (page == "app-profile") profileApp?.name
                     else if (page == "scroll") "Scrolling"
+                    else if (page == "pointer-size") "Pointer size"
                     else if (page == "app-rotation") pendingAppName
                     else if (page == "display") "Resolution and DPI"
                     else if (page == "profiles") "Monitor profiles"
@@ -1326,7 +1346,25 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                 })
             }
             if (page == "home") launcher(panel)
-            else {
+            else if (page == "app-profile-picker") {
+                val catalog = session!!.appCatalog ?: return
+                val editor = SearchEditor(context).apply { ownerPage = "app-profile-picker" }
+                searchEditor = editor
+                val picker =
+                    AppProfilePicker(catalog, style!!, panel!!, editor, "monitor") {
+                        profileApp = it
+                        show("app-profile")
+                    }
+                searchResults = picker.list
+                catalogCleanup = Runnable(picker::close)
+                searchKeyboard =
+                    MonitorSearchKeyboard(context, editor) {
+                        session!!.log("Monitor search keyboard hidden: Hide")
+                    }
+                panel!!.addView(searchKeyboard, LinearLayout.LayoutParams(-1, -2))
+                editor.setText(profileQuery)
+                appListStates["app-profile-picker"]?.let(picker.list::onRestoreInstanceState)
+            } else {
                 val scroll = ScrollView(context)
                 scroll.setTag("monitor-menu-scroll")
                 contentScroll = scroll
@@ -1382,100 +1420,96 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                 } else if (page == "protected-help") {
                     ProtectedScreenGuide.add(style!!, body, "monitor")
                 } else if (page == "rotation") {
-                    val choices = RadioGroup(context)
-                    for (i in 0..3) {
-                        style!!.choice(choices, rotations!![i], "monitor-rotation-" + i, 101 + i)
-                    }
-                    body.addView(choices)
-                    choices.check(101 + session!!.rotation)
-                    choices.setOnCheckedChangeListener({ g, id ->
+                    section(body, "MONITOR ORIENTATION")
+                    monitorAngleChoices(
+                        body,
+                        style!!,
+                        rotations!!,
+                        "monitor-rotation",
+                        session!!.rotation,
+                    ) { angle ->
                         if (!updating) {
-                            session!!.rotate(id - 101, true)
+                            session!!.rotate(angle, true)
                             navigateBack()
                         }
-                    })
+                    }
+                    if (session!!.split != null) {
+                        section(body, "APP ORIENTATION")
+                        val apps = session!!.paneApps()
+                        if (apps.isEmpty()) body.addView(text("No apps open", 14))
+                        for (app in apps) {
+                            item(
+                                body,
+                                app.label,
+                                "monitor-pane-rotate-" + app.pane,
+                                { app.workspace.state().orientation(app.pane).paneLabel() },
+                                {
+                                    if (app.current()) {
+                                        paneApp = app
+                                        show("pane-orientation")
+                                    }
+                                },
+                            )
+                        }
+                    }
+                } else if (page == "pane-orientation") {
+                    val app = paneApp ?: return
+                    orientationChoices(
+                        body,
+                        style!!,
+                        "monitor-pane-orientation",
+                        "Follow pane",
+                        app.workspace.state().orientation(app.pane),
+                    ) {
+                        if (app.current() && app.workspace.rotateApp(app.pane, app.component, it))
+                            navigateBack()
+                        else session!!.report("The app or pane changed. Reopen Rotate.")
+                    }
                 } else if (page == "app-rotation") {
-                    for (i in 0..3) {
-                        val selected = i
-                        item(
-                            body,
-                            rotations!![i],
-                            "monitor-once-" + i,
-                            { "This launch only" },
-                            {
-                                val app = pendingApp
-                                if (
-                                    (app != null &&
-                                        launcherActions != null &&
-                                        launcherActions!!.launch(app, selected, 0))
-                                )
-                                    close()
-                            },
-                        )
-                    }
+                    val destination = pendingDestination
+                    val component = pendingApp
+                    if (destination?.workspace != null && component != null) {
+                        val position = destination.workspace.panePosition(destination.pane)
+                        section(body, "$position pane · This launch only")
+                        val saved =
+                            session!!.appProfile(component.packageName).orientation
+                                ?: AppOrientation.FOLLOW
+                        orientationChoices(body, style!!, "monitor-once", "Follow pane", saved) {
+                            if (session!!.launchSelection(destination, component, it.code)) close()
+                        }
+                    } else
+                        for (i in 0..3) {
+                            val selected = i
+                            item(
+                                body,
+                                rotations!![i],
+                                "monitor-once-" + i,
+                                { "This launch only" },
+                                {
+                                    val app = pendingApp
+                                    if (
+                                        (app != null &&
+                                            launcherActions != null &&
+                                            launcherActions!!.launch(app, selected, 0))
+                                    )
+                                        close()
+                                },
+                            )
+                        }
                 } else if (page == "scroll") {
-                    if (session!!.activePackage!!.isEmpty())
-                        body.addView(text("Select an app before configuring scrolling", 13))
-                    else {
-                        val name = text(appName()!! + " · Saved automatically", 12)
-                        name.setTextColor(Color.LTGRAY)
-                        body.addView(name)
-                        section(body, "MODE")
-                        val modes = RadioGroup(context)
-                        for (i in 0..1) {
-                            style!!.choice(
-                                modes,
-                                if (i == 0) "Swipe \u00b7 Touchscreen drag"
-                                else "Wheel \u00b7 Mouse scrolling",
-                                if (i == 0) "monitor-swipe" else "monitor-wheel",
-                                201 + i,
-                            )
-                        }
-                        body.addView(modes)
-                        modes.check(if (session!!.swipeScrolling()) 201 else 202)
-                        modes.setOnCheckedChangeListener({ g, id ->
-                            if (!updating) session!!.setSwipeScrolling(id == 201)
-                        })
-                        section(body, "SPEED")
-                        val rates = RadioGroup(context)
-                        for (i in 0..2) {
-                            style!!.choice(
-                                rates,
-                                arrayOf<String?>(
-                                    "Slow \u00b7 20%",
-                                    "Normal \u00b7 50%",
-                                    "Fast \u00b7 100%",
-                                )[i],
-                                "monitor-speed-" + i,
-                                211 + i,
-                            )
-                        }
-                        body.addView(rates)
-                        rates.check(
-                            if (session!!.scrollSpeed() < .35f) 211
-                            else if (session!!.scrollSpeed() < .75f) 212 else 213
+                    val editor =
+                        AppScrollPanel(
+                            session!!,
+                            style!!,
+                            body,
+                            "monitor",
+                            scrollEditorTarget,
+                            appName(),
                         )
-                        rates.setOnCheckedChangeListener({ g, id ->
-                            if (!updating) {
-                                session!!
-                                    .prefs!!
-                                    .edit()!!
-                                    .putFloat(
-                                        "scrollSpeed." + session!!.activePackage!!,
-                                        floatArrayOf(.2f, .5f, 1f)[id - 211],
-                                    )!!
-                                    .apply()
-                                session!!.report("Monitor scroll speed saved")
-                            }
-                        })
-                        updates.add({
-                            modes.check(if (session!!.swipeScrolling()) 201 else 202)
-                            rates.check(
-                                if (session!!.scrollSpeed() < .35f) 211
-                                else if (session!!.scrollSpeed() < .75f) 212 else 213
-                            )
-                        })
-                    }
+                    updates.add(editor::refresh)
+                } else if (page == "pointer-size") {
+                    val sizes = PointerSizePanel(session!!, style!!, body, "monitor")
+                    updates.add(sizes::refresh)
                 } else if (page == "pointer-speed") {
                     val choices = RadioGroup(context)
                     body.addView(choices)
@@ -1501,34 +1535,62 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                         val value = session!!.prefs!!.getFloat("speed", 1.6f)
                         choices.check(if (value < 1.3f) 301 else if (value < 2) 302 else 303)
                     })
+                } else if (page == "app-profile") {
+                    val app = profileApp ?: return
+                    appProfileEditor(
+                        session!!,
+                        style!!,
+                        body,
+                        panel!!,
+                        app,
+                        "monitor",
+                        ::navigateBack,
+                    )
                 } else if (page == "app-settings") {
-                    body.addView(text(appName(), 14))
                     item(
                         body,
-                        "Scrolling",
-                        "monitor-scroll",
-                        {
-                            (if (session!!.swipeScrolling()) "Swipe" else "Wheel") + " · " + speed()
-                        },
-                        { show("scroll") },
-                        icon = R.drawable.ic_scroll,
+                        "Choose an app",
+                        "monitor-app-profile-picker",
+                        { "Edit settings for any installed app" },
+                        { show("app-profile-picker") },
+                        icon = R.drawable.ic_apps,
                     )
-                    item(
-                        body,
-                        "Save app settings",
-                        "monitor-save",
-                        { "Save rotation and current app preferences" },
-                        Runnable({ session!!.saveAppSettings() }),
-                        icon = R.drawable.ic_save,
-                    )
-                    item(
-                        body,
-                        "Reset app settings",
-                        "monitor-reset",
-                        { "Restore defaults for " + appName()!! },
-                        Runnable({ session!!.resetAppSettings() }),
-                        icon = R.drawable.ic_reset,
-                    )
+                    val pkg = session!!.activePackage.orEmpty()
+                    if (pkg.isNotEmpty()) {
+                        body.addView(text(appName(), 14))
+                        item(
+                            body,
+                            "Scrolling",
+                            "monitor-scroll",
+                            {
+                                (if (session!!.swipeScrolling()) "Swipe" else "Wheel") +
+                                    " · " +
+                                    speed()
+                            },
+                            { if (session!!.activePackage == pkg) show("scroll") },
+                            icon = R.drawable.ic_scroll,
+                        )
+                        item(
+                            body,
+                            "Save app settings",
+                            "monitor-save",
+                            { "Save rotation and current app preferences" },
+                            Runnable {
+                                if (session!!.activePackage == pkg) session!!.saveAppSettings()
+                            },
+                            icon = R.drawable.ic_save,
+                        )
+                        item(
+                            body,
+                            "Reset app settings",
+                            "monitor-reset",
+                            { "Restore defaults for " + pkg },
+                            Runnable {
+                                if (session!!.activePackage == pkg) session!!.resetAppSettings()
+                            },
+                            icon = R.drawable.ic_reset,
+                        )
+                    }
                 } else if (page == "settings") {
                     val fixed = column()
                     panel!!.addView(
@@ -1685,6 +1747,15 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                         icon = R.drawable.ic_speed,
                     )
                     search.bind("pointer", body.getChildAt(body.childCount - 1))
+                    item(
+                        body,
+                        "Pointer size",
+                        "monitor-pointer-size",
+                        { session!!.pointerSize.label },
+                        { show("pointer-size") },
+                        icon = R.drawable.ic_pointer,
+                    )
+                    search.bind("pointer-size", body.getChildAt(body.childCount - 1))
                     toggle(
                         body,
                         "Scroll direction",

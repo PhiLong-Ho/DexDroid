@@ -3,6 +3,9 @@
 Read `SPEC.md` for product behavior, `docs/DESIGN.md` for shared UI rules,
 `docs/ARCHITECTURE.md` for ownership, and `CONTRIBUTING.md` for runnable commands.
 Use `.agents/skills/dexdroid-change/SKILL.md` for feature and bug-fix work.
+For changes that overlap existing user actions, state or mode transitions, use
+`.agents/skills/feature-interaction-review/SKILL.md` during preflight. Record
+the affected combinations and acceptance in the existing change record.
 Follow `docs/CODING_PRACTICE.md` for test stages, rerun decisions, evidence reuse
 and candidate freezing; retain all required checks and two fresh final approvals.
 Use `docs/templates/spec.md` (GitHub Spec Kit structure) for new feature specs;

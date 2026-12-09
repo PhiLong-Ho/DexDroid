@@ -25,6 +25,57 @@ open class InputWindowStateTest {
     }
 
     @Test
+    fun singleTouchJoinsNativeReadinessToExactWindowOwner() {
+        val name = "Window{a1 mode=0 rootTaskId=42 u0 Custom, visible=true, title's}"
+        val dispatcher = window(12, 10234).replace("name='app'", "name='$name'")
+        val owner =
+            """
+              Window #9 $name:
+                mDisplayId=12 rootTaskId=42
+                mOwnerUid=10234 showForAllUsers=false
+                mActivityRecord=ActivityRecord{bd1 u0 app.example/.ExampleActivity t42}
+        """
+                .trimIndent()
+                .prependIndent("  ")
+        fun ready(input: String?, windows: String?) =
+            InputWindowState.hasTaskWindow(
+                windows,
+                InputWindowState.touchWindows(input, 12, 10234),
+                12,
+                42,
+                "app.example/app.example.ExampleActivity",
+                "app.example/.ExampleActivity",
+                10234,
+            )
+        assertTrue(ready(dispatcher, owner))
+        assertTrue(
+            ready(dispatcher, owner.replace("/.ExampleActivity", "/app.example.ExampleActivity"))
+        )
+        assertFalse(ready(dispatcher, owner.replace("t42}", "t43}")))
+        assertFalse(ready(dispatcher, owner.replace("/.ExampleActivity", "/.SiblingActivity")))
+        assertFalse(ready(dispatcher, owner.replace("{a1", "{b2")))
+        assertFalse(ready(dispatcher, owner.replace("mDisplayId=12", "mDisplayId=13")))
+        assertFalse(ready(dispatcher, owner.replace("mOwnerUid=10234", "mOwnerUid=10235")))
+        assertFalse(ready(dispatcher, owner + "\n" + owner.replace("#9", "#10")))
+        assertFalse(ready(dispatcher, owner + "\n*** SERVICE 'window' DUMP TIMEOUT ***"))
+        assertFalse(
+            ready(
+                dispatcher.replace("paused=false, visible=true", "paused=false, visible=false"),
+                owner,
+            )
+        )
+        assertFalse(ready(dispatcher.replace("ownerUid=10234", "ownerUid=10235"), owner))
+        assertFalse(
+            ready(
+                dispatcher + dispatcher.lineSequence().elementAt(1).replace("0: name", "1: name"),
+                owner,
+            )
+        )
+        assertFalse(ready(dispatcher + "\n*** SERVICE 'input' DUMP TIMEOUT ***", owner))
+        assertFalse(ready(null, owner))
+    }
+
+    @Test
     open fun rejectsStaleLetterboxHiddenPausedAndEmptyWindows() {
         val valid = window(12, 10234)
         for (invalid in

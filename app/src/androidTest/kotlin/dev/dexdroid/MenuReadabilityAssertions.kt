@@ -79,6 +79,7 @@ internal object MenuReadabilityAssertions {
                 "Show center Apps button",
                 "Android keyboard on monitor",
                 "Pointer speed",
+                "Pointer size",
                 "Scroll direction",
                 "Center pointer",
                 "Device capabilities",

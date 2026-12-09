@@ -40,6 +40,8 @@ inspect actual task placement.
    the matching app opens fullscreen on the external desktop or failure is reported.
 4. **Given** an app entry, **When** it is held and a one-time orientation is selected, **Then** that
    launch uses the choice without replacing saved preferences.
+   A picker opened from a named Layout target or an empty pane keeps the same
+   logical destination through this chooser. Up restores search and list position.
 5. **Given** an accepted launch, **When** its worker or desktop startup is pending,
    **Then** app/destination feedback remains visible until its real completion,
    failure or cancellation. Picker dismissal and initial navigation are unchanged.
@@ -106,6 +108,9 @@ phone; verify both current and empty states.
   their targets and retain failures before cleanup; metadata alone cannot pass
   rendering. Keep the original four-rotation/Fit scenario alongside a separately
   named minimal two-app reproduction, without app restart or desktop recreation.
+  Android 11 Single view confirms the visible top task and input window on the
+  worker before submitting the original contact. A changed target or readiness
+  timeout discards the rest of that contact.
 - **SC-005**: A completion-aware return of an existing background monitor task
   reports success after its own native finish event and unchanged target task.
   Lost completion or movement during the wait produces a useful failure without

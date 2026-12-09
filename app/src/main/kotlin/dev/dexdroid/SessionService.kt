@@ -11,6 +11,7 @@ import android.view.*
 import android.widget.FrameLayout
 import java.util.*
 import java.util.concurrent.*
+import java.util.concurrent.atomic.AtomicLong
 import java.util.function.Consumer
 import rikka.shizuku.Shizuku
 
@@ -61,6 +62,17 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
     private var monitor: Monitor? = null
     private var displays: DisplayManager? = null
     private val main: Handler = Handler(Looper.getMainLooper()!!)
+    internal var pointerSize = PointerSize.DEFAULT
+        private set
+
+    internal fun setPointerSize(size: PointerSize) {
+        if (pointerSize == size) return
+        pointerSize = size
+        prefs?.edit()?.putString("pointerSize", size.name)?.apply()
+        monitor?.cursor?.invalidate()
+        notifyUi()
+    }
+
     private val pointerIdle = PointerIdle()
     private var pointerExpiry: Runnable? = null
     private var relayPointerHold: PointerIdle.Hold? = null
@@ -580,9 +592,29 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
     private var contactsY: FloatArray? = null
     private var monitorContacts: MotionEvent? = null
     private var monitorBlocked: Boolean = false
+    private val monitorCancellation = AtomicLong()
+    private var monitorAdmission: MonitorAdmission? = null
     private var sessionWakeLock: PowerManager.WakeLock? = null
     private val rollback: Runnable? = Runnable { confirm(false) }
     private var args: Shizuku.UserServiceArgs? = null
+
+    private inner class MonitorAdmission : IMonitorTouchAdmission.Stub() {
+        private val revision = monitorCancellation.get()
+        private val token = generation
+        private val target = id
+        private val service = bridge
+        @Volatile var revoked = false
+
+        fun isRevoked() = revoked || revision != monitorCancellation.get()
+
+        override fun isCurrent() =
+            !isRevoked() &&
+                token == generation &&
+                target == id &&
+                service == bridge &&
+                split == null &&
+                !busy
+    }
 
     private val permission: Shizuku.OnRequestPermissionResultListener? =
         Shizuku.OnRequestPermissionResultListener { code, result ->
@@ -669,6 +701,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
     public override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences("desktop", 0)
+        pointerSize = PointerSize.fromPreference(prefs?.getString("pointerSize", null))
         val receipt = prefs!!.getString("debuggingOffReceipt", null)
         if (receipt != null)
             debuggingOffMessage =
@@ -862,7 +895,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
             report("App destination changed. Choose its pane again.")
             return false
         }
-        if (id >= 0 && (busy || awaitingConfirmation())) {
+        if (id >= 0 && (busy || split?.paneChanging() == true || awaitingConfirmation())) {
             report("Wait for the display change to finish")
             return false
         }
@@ -1853,18 +1886,86 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         touch(1, floatArrayOf(cx), floatArrayOf(cy))
     }
 
-    open fun scrollSpeed(): Float {
-        return prefs!!.getFloat(
-            "scrollSpeed." + activePackage!!,
-            if ("eu.kanade.tachiyomi" == activePackage) .2f else .5f,
+    internal fun appProfile(pkg: String): AppPreferences = AppPreferences.read(prefs!!, pkg)
+
+    internal fun launchOrientationLabel(
+        component: ComponentName,
+        legacyLabels: Array<out String?>,
+    ): String = savedOrientationLabel(component.packageName, legacyLabels)
+
+    internal fun savedOrientationLabel(pkg: String, legacyLabels: Array<out String?>): String {
+        val profile = appProfile(pkg)
+        return profile.orientation?.let { if (split != null) it.paneLabel() else it.label }
+            ?: profile.legacyRotation?.takeIf { split == null }?.let { legacyLabels.getOrNull(it) }
+            ?: if (split == null) "Session orientation" else "Follow pane"
+    }
+
+    internal fun saveAppProfile(pkg: String, profile: AppPreferences) {
+        AppPreferences.save(prefs!!, pkg, profile)
+        report("Saved app settings")
+    }
+
+    internal fun resetAppProfile(pkg: String) {
+        AppPreferences.reset(prefs!!, pkg)
+        report("Reset saved app settings")
+    }
+
+    internal fun currentAppOrientation(pkg: String): AppOrientation? {
+        val workspace = split
+        if (workspace != null) return workspace.orientationForPackage(pkg)
+        if (activePackage != pkg || !desktopApp || busy) return null
+        val landscape = (baseW >= baseH) == (rotation % 2 == 0)
+        return AppOrientation.fromCode((if (landscape) 0 else 1) + if (rotation >= 2) 2 else 0)
+    }
+
+    open fun scrollSpeed(): Float = appProfile(activePackage.orEmpty()).speed
+
+    open fun swipeScrolling(): Boolean = appProfile(activePackage.orEmpty()).swipe
+
+    internal data class ScrollEditorTarget(
+        val pkg: String,
+        val workspace: SplitWorkspace?,
+        val pane: Int,
+        val owner: Long,
+        val selection: Long,
+        val display: Int,
+        val generation: Int,
+    )
+
+    private var singleScrollOwner = 0L
+
+    internal fun scrollEditorTarget(): ScrollEditorTarget? {
+        val pkg = activePackage.orEmpty()
+        if (id < 0 || pkg.isEmpty()) return null
+        val workspace = split
+        if (workspace == null && !desktopApp) return null
+        val pane = workspace?.selected() ?: 0
+        if (workspace != null && workspace.componentAt(pane)?.packageName != pkg) return null
+        return ScrollEditorTarget(
+            pkg,
+            workspace,
+            pane,
+            workspace?.appOwnerGeneration(pane) ?: singleScrollOwner,
+            workspace?.selectionGeneration ?: 0L,
+            id,
+            generation,
         )
     }
 
-    open fun swipeScrolling(): Boolean {
-        return prefs!!.getBoolean(
-            "swipeScroll." + activePackage!!,
-            ("eu.kanade.tachiyomi" == activePackage || prefs!!.getBoolean("swipeScroll", false)),
-        )
+    internal fun canEditScroll(target: ScrollEditorTarget): Boolean =
+        scrollEditorTarget() == target &&
+            !busy &&
+            !awaitingConfirmation() &&
+            split?.paneChanging() != true
+
+    internal fun editScrollMode(target: ScrollEditorTarget, swipe: Boolean) {
+        if (canEditScroll(target)) setSwipeScrolling(swipe)
+    }
+
+    internal fun editScrollSpeed(target: ScrollEditorTarget, speed: Float) {
+        if (!canEditScroll(target)) return
+        prefs!!.edit().putFloat("scrollSpeed.${target.pkg}", speed).apply()
+        report("Scroll speed · ${Math.round(speed * 100)}%")
     }
 
     open fun setSwipeScrolling(swipe: Boolean) {
@@ -1886,15 +1987,22 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
             return
         }
         val saved = prefs!!.edit()
-        if (split == null) saved!!.putInt("app." + activePackage!!, rotation)
+        val workspace = split
+        if (workspace == null) {
+            saved!!
+                .putInt("app." + activePackage!!, rotation)
+                .remove("appOrientation." + activePackage!!)
+        } else {
+            val orientation = currentAppOrientation(activePackage!!) ?: return
+            saved!!
+                .putInt("appOrientation." + activePackage!!, orientation.code)
+                .remove("app." + activePackage!!)
+        }
         saved!!
             .putFloat("scrollSpeed." + activePackage!!, scrollSpeed())!!
             .putBoolean("swipeScroll." + activePackage!!, swipeScrolling())!!
             .apply()
-        report(
-            if (split == null) "Rotation, scroll mode and speed saved for active app"
-            else "Scroll mode and speed saved. Single-view app rotation retained."
-        )
+        report("Rotation, scroll mode and speed saved for active app")
     }
 
     open fun resetAppSettings() {
@@ -1910,6 +2018,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         prefs!!
             .edit()!!
             .remove("app." + activePackage!!)!!
+            .remove("appOrientation." + activePackage!!)!!
             .remove("scrollSpeed." + activePackage!!)!!
             .remove("swipeScroll." + activePackage!!)!!
             .apply()
@@ -2003,24 +2112,44 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         main.postAtTime(expiry, deadline)
     }
 
-    open fun wheel(dx: Float, dy: Float) {
+    open fun wheel(dx: Float, dy: Float) = wheelWithSpeed(dx, dy, scrollSpeed())
+
+    internal fun phoneScrollOwner(): () -> Boolean {
+        val display = id
+        val workspace = split
+        val packageName = activePackage
+        val selectedOwner = workspace?.selectedScrollOwner()
+        return {
+            id == display &&
+                split === workspace &&
+                activePackage == packageName &&
+                (selectedOwner?.invoke() ?: true)
+        }
+    }
+
+    internal fun phoneSwipeAnchor(): Pair<Float, Float>? {
+        val workspace = split
+        return if (workspace == null || monitor?.shell?.hit(cx, cy) == true) cx to cy
+        else workspace.selectedScrollAnchor(cx, cy)
+    }
+
+    internal fun wheelWithSpeed(dx: Float, dy: Float, speed: Float) {
         if (id < 0 || busy || physicalMonitorInputActive() || worker.getQueue()!!.size > 32) return
         if (split != null) {
             showTouchpadPointer()
             if (
                 (monitor != null &&
                     monitor!!.shell != null &&
-                    monitor!!.shell!!.wheel(cx, cy, dx * scrollSpeed(), dy * scrollSpeed()))
+                    monitor!!.shell!!.wheel(cx, cy, dx * speed, dy * speed))
             )
                 return
-            split!!.wheel(dx, dy)
+            split!!.wheel(dx, dy, speed)
             return
         }
         val target = id
         val x = cx
         val y = cy
         showTouchpadPointer()
-        val speed = scrollSpeed()
         if (
             (monitor != null &&
                 monitor!!.shell != null &&
@@ -2160,6 +2289,8 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         val target = id
         val token = generation
         val service = bridge
+        val action = event.actionMasked
+        val ownership = monitorAdmission
         if (
             ((event.getActionMasked() == MotionEvent.ACTION_MOVE &&
                 worker.getQueue()!!.size > 32) || target < 0)
@@ -2169,7 +2300,25 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         }
         worker.execute({
             try {
-                if (token == generation && service != null) service!!.relayTouch(target, event)
+                if (service == null) return@execute
+                val terminalCancel =
+                    ownership != null &&
+                        action != MotionEvent.ACTION_DOWN &&
+                        (action == MotionEvent.ACTION_CANCEL || ownership.isRevoked())
+                if (token != generation && !terminalCancel) return@execute
+                if (ownership != null) {
+                    if (
+                        action == MotionEvent.ACTION_DOWN &&
+                            (!ownership.isCurrent() ||
+                                SystemClock.uptimeMillis() - event.downTime !in
+                                    0 until MonitorTouchReadback.CONTACT_BUDGET_MS)
+                    )
+                        return@execute
+                    if (terminalCancel) event.action = MotionEvent.ACTION_CANCEL
+                    service.relayMonitorTouch(target, event, ownership)
+                } else {
+                    service.relayTouch(target, event)
+                }
             } catch (e: Throwable) {
                 report("Monitor touch failed: " + e!!.message)
             } finally {
@@ -2178,7 +2327,9 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         })
     }
 
-    private fun cancelMonitorInput() {
+    private fun cancelMonitorInput(retirePending: Boolean = true) {
+        if (retirePending) monitorCancellation.incrementAndGet()
+        monitorAdmission?.revoked = true
         if (monitor != null) monitor!!.discardPendingTouch()
         if (split != null) split!!.cancelMonitorGesture()
         if (monitorContacts != null) {
@@ -2188,6 +2339,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
             monitorContacts!!.recycle()
             monitorContacts = null
         }
+        monitorAdmission = null
         monitorBlocked = true
     }
 
@@ -2225,7 +2377,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
                     physicalH),
             )
         if (action == MotionEvent.ACTION_DOWN) {
-            cancelMonitorInput()
+            cancelMonitorInput(retirePending = false)
             monitorBlocked = false
         }
         if (!monitorTouchEnabled() || id < 0 || busy) {
@@ -2240,6 +2392,13 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
                 )
             cancelMonitorInput()
             return true
+        }
+        if (
+            Build.VERSION.SDK_INT == 30 &&
+                action == MotionEvent.ACTION_DOWN &&
+                worker.queue.size >= 32
+        ) {
+            monitorBlocked = true
         }
         if (monitorBlocked) return true
         if (action != MotionEvent.ACTION_DOWN && monitorContacts == null) return true
@@ -2259,7 +2418,12 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
             cancelMonitorInput()
             return true
         }
-        if (action == MotionEvent.ACTION_DOWN) cancelPhoneInput()
+        if (action == MotionEvent.ACTION_DOWN) {
+            cancelPhoneInput()
+            if (Build.VERSION.SDK_INT == 30) monitorAdmission = MonitorAdmission()
+        } else if (action == MotionEvent.ACTION_CANCEL) {
+            monitorAdmission?.revoked = true
+        }
         val src =
             floatArrayOf(
                 0f,
@@ -2307,7 +2471,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         cy = Geometry.clamp(mapped!!.getY(), 0f, (height() - 1).toFloat())
         if (monitor != null && monitor!!.cursor != null) monitor!!.cursor!!.invalidate()
         if (monitorContacts != null) monitorContacts!!.recycle()
-        monitorContacts = remainingMonitorContacts(mapped!!)
+        monitorContacts = mapped!!.remainingMonitorContacts()
         if (action != MotionEvent.ACTION_MOVE)
             log(
                 ("Monitor touch: " +
@@ -2316,6 +2480,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
                     original!!.getPointerCount())
             )
         relay(mapped!!)
+        if (monitorContacts == null) monitorAdmission = null
         return true
     }
 
@@ -2360,45 +2525,6 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
             )
         event.recycle()
         return bounded
-    }
-
-    private fun remainingMonitorContacts(event: MotionEvent): MotionEvent? {
-        val action = event.getActionMasked()
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) return null
-        if (action != MotionEvent.ACTION_POINTER_UP) return MotionEvent.obtainNoHistory(event)
-        val count = event.getPointerCount() - 1
-        val props = arrayOfNulls<MotionEvent.PointerProperties?>(count)
-        val coords = arrayOfNulls<MotionEvent.PointerCoords?>(count)
-        var i = 0
-        var out = 0
-        while (i < event.getPointerCount()) {
-            if (i == event.getActionIndex()) {
-                i++
-                continue
-            }
-            props[out] = MotionEvent.PointerProperties()
-            coords[out] = MotionEvent.PointerCoords()
-            event.getPointerProperties(i, props[out])
-            event.getPointerCoords(i, coords[out])
-            out++
-            i++
-        }
-        return MotionEvent.obtain(
-            event.getDownTime(),
-            event.getEventTime(),
-            MotionEvent.ACTION_MOVE,
-            count,
-            props,
-            coords,
-            event.getMetaState(),
-            event.getButtonState(),
-            event.getXPrecision(),
-            event.getYPrecision(),
-            event.getDeviceId(),
-            event.getEdgeFlags(),
-            event.getSource(),
-            event.getFlags(),
-        )
     }
 
     open fun externalTouchDevices(): String {
@@ -2485,6 +2611,11 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         failed: Runnable? = null,
         navigation: Boolean = monitorNavigationEnabled(),
     ) {
+        if (split?.paneChanging() == true) {
+            report("Finish changing the app orientation first")
+            failed?.run()
+            return
+        }
         val newW = if (selected % 2 == 0) bw else bh
         val newH = if (selected % 2 == 0) bh else bw
         val newViewport =
@@ -2579,6 +2710,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
                                 if (after != null) after!!.run()
                                 workspaceStartupResult(null)
                                 launchPending()
+                                splitting?.reconcileOrientations()
                             },
                             250,
                         )
@@ -2706,6 +2838,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
                         }
                         notifyUi()
                         launchPending()
+                        splitting?.reconcileOrientations()
                     })
                 } finally {
                     resizedSurface.release()
@@ -2794,8 +2927,12 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         val launchDisplay = id
         val launchBridge = bridge
         val scope = LaunchScope(launchGeneration, launchDisplay, launchBridge)
+        val profile = appProfile(packageName)
         val selected =
-            if (oneTime != null) oneTime else prefs!!.getInt("app." + packageName, defaultRotation)
+            oneTime
+                ?: profile.orientation?.singleRotation(baseW, baseH, defaultRotation)
+                ?: profile.legacyRotation
+                ?: defaultRotation
         notifyUi()
         fun dispatch(configurationError: String? = null) {
             worker.execute {
@@ -2858,17 +2995,21 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
     }
 
     open fun rememberApp(remember: Boolean) {
-        if (split != null && remember) {
-            report("Split view uses workspace rotation. Saved single-view app rotation retained.")
-            return
-        }
         if (activePackage!!.isEmpty()) {
             report("Launch an app first")
             return
         }
         val edit = prefs!!.edit()
-        if (remember) edit!!.putInt("app." + activePackage!!, rotation)
-        else edit!!.remove("app." + activePackage!!)
+        if (remember && split != null) {
+            val orientation = currentAppOrientation(activePackage!!) ?: return
+            edit!!
+                .putInt("appOrientation." + activePackage!!, orientation.code)
+                .remove("app." + activePackage!!)
+        } else if (remember)
+            edit!!
+                .putInt("app." + activePackage!!, rotation)
+                .remove("appOrientation." + activePackage!!)
+        else edit!!.remove("app." + activePackage!!).remove("appOrientation." + activePackage!!)
         edit!!.apply()
         report(
             if (remember) "Orientation saved for " + activePackage!!
@@ -2897,6 +3038,10 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         configuration: MonitorProfiles.Configuration,
         named: MonitorProfiles.Profile?,
     ) {
+        if (split?.paneChanging() == true) {
+            report("Finish the current display change first")
+            return
+        }
         pendingProfile = intArrayOf(baseW, baseH, dpi, rotation, defaultRotation)
         profileKey = monitorKey()
         pendingMonitorIdentity = monitorIdentity()
@@ -2976,6 +3121,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
                 else "Named monitor profile applied",
             )
             launchPending()
+            split?.reconcileOrientations()
         } else {
             defaultRotation = previous!![4]
             revertingProfile = true
@@ -3041,6 +3187,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         bridge != null &&
             external != null &&
             !busy &&
+            split?.paneChanging() != true &&
             !workspaceCleanupInFlight &&
             singleLaunches.isEmpty() &&
             pendingLaunch == null &&
@@ -3090,8 +3237,11 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         workspaceOccupancyKnown = error.isEmpty()
         if (error.isNotEmpty()) return
         val becameEmpty = desktopApp && !occupied
+        val incoming = if (occupied) ComponentName.unflattenFromString(component) else null
+        if (desktopApp != occupied || incoming?.packageName.orEmpty() != activePackage.orEmpty())
+            singleScrollOwner++
         desktopApp = occupied
-        activeComponent = if (occupied) ComponentName.unflattenFromString(component) else null
+        activeComponent = incoming
         activePackage = activeComponent?.packageName.orEmpty()
         if (!occupied) protectedContent = false
         if (becameEmpty) {
@@ -3128,7 +3278,11 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         worker.execute {
             val confirmed =
                 try {
-                    fun app(target: IDeskService?, display: Int): WorkspaceSnapshot.App? {
+                    fun app(
+                        target: IDeskService?,
+                        display: Int,
+                        expected: WorkspaceSnapshot.App?,
+                    ): WorkspaceSnapshot.App? {
                         val observed = target!!.workspaceTask(display)
                         check(
                             observed.containsKey("occupied") &&
@@ -3140,14 +3294,23 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
                         val component =
                             ComponentName.unflattenFromString(observed.getString("component", ""))
                         check(component != null)
+                        val sameApp =
+                            expected?.component?.substringBefore('/') == component.packageName
+                        check(
+                            expected?.orientation == null ||
+                                expected.orientation == AppOrientation.FOLLOW ||
+                                sameApp
+                        )
                         return WorkspaceSnapshot.App(
                             component.flattenToString(),
                             component.packageName,
+                            if (sameApp) expected!!.orientation else AppOrientation.FOLLOW,
                         )
                     }
                     capture.copy(
-                        first = app(primary, ownerDisplay),
-                        second = if (capture.split) app(second, secondDisplay) else null,
+                        first = app(primary, ownerDisplay, capture.first),
+                        second =
+                            if (capture.split) app(second, secondDisplay, capture.second) else null,
                     )
                 } catch (_: Throwable) {
                     null
@@ -3242,7 +3405,15 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         }
         workspaceChange {
             val allowed = workspaceShortcut.activationGuard()
-            if (split != null) split!!.launch(component, null, pane, done, allowed)
+            if (split != null)
+                split!!.launch(
+                    component,
+                    app.orientation.code,
+                    pane,
+                    done,
+                    allowed,
+                    restoring = true,
+                )
             else launch(component, rotation, done, allowed)
         }
     }
@@ -3588,6 +3759,8 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
             })
             cursor =
                 object : View(getContext()) {
+                    private val glyph = PointerGlyph()
+
                     protected override fun onDraw(canvas: Canvas) {
                         if (!pointerVisible) return
                         val point =
@@ -3600,11 +3773,13 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
                                 width(),
                                 height(),
                             )
-                        val p = Paint(3)
-                        p.setColor(Color.BLACK)
-                        canvas.drawCircle(point[0], point[1], 13f, p)
-                        p.setColor(Color.rgb(94, 234, 212))
-                        canvas.drawCircle(point[0], point[1], 9f, p)
+                        glyph.draw(
+                            canvas,
+                            point[0],
+                            point[1],
+                            pointerSize.height(minOf(getWidth(), getHeight())),
+                            this@SessionService.rotation,
+                        )
                     }
                 }
             cursor!!.tag = "monitor-cursor"
@@ -3886,6 +4061,11 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
                                         val top = ComponentName.unflattenFromString(component!!)
                                         val appChanged = (top != null && top != activeComponent)
                                         if ((desktopApp == occupied && !appChanged)) return@post
+                                        if (
+                                            desktopApp != occupied ||
+                                                (top != null && top.packageName != activePackage)
+                                        )
+                                            singleScrollOwner++
                                         if (appChanged) {
                                             activeComponent = top
                                             activePackage = top!!.getPackageName()

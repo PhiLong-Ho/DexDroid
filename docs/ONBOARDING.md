@@ -2,6 +2,8 @@
 
 This guide takes a new maintainer from checkout to a first reviewable change.
 Use [coding practice](CODING_PRACTICE.md) for daily implementation and test selection.
+Use [feature interaction review](WORKFLOW.md#feature-interactions-before-implementation)
+to plan acceptance when an existing workflow overlaps the proposed change.
 Attach [local monitoring](LOCAL_MONITORING.md) to observe long commands independently.
 The [README](../README.md) remains the short install/user guide;
 [CONTRIBUTING](../CONTRIBUTING.md) is the command reference.

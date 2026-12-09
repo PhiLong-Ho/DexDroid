@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "89e385a5bba8e8b754073b274765250bb6e4f8780f598ea26af72b6ebe272579",
+  "archive_bytes": 335971,
+  "file_count": 20,
+  "raw_bytes": 1044158,
+  "created_utc": "2026-12-07T16:23:30.668955+00:00",
+  "context": {
+    "scope": "DexDroid split workflow pane-split-attempt. Private local host/emulator evidence; see run scope and summary.",
+    "packaging_commit": "e3abae6d5e38f483dc86ea34c82aac17f2e1c73f",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\split-workflow-pane-split-attempt\\evidence.zip"
+  }
+}

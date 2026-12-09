@@ -87,7 +87,7 @@ internal class PointerIdleAcceptance(
         }
     }
 
-    private fun shot(name: String, visible: Boolean) {
+    private fun shot(name: String, visible: Boolean): Int {
         val done = CountDownLatch(1)
         main { cursor().postOnAnimation { cursor().postOnAnimation { done.countDown() } } }
         check(done.await(3, TimeUnit.SECONDS), "cursor frame settles: $name")
@@ -126,10 +126,27 @@ internal class PointerIdleAcceptance(
                     session.width(),
                     session.height(),
                 )
-            val pixel = bitmap.getPixel(point[0].toInt(), point[1].toInt())
+            val centerX = point[0].toInt()
+            val centerY = point[1].toInt()
+            val radius = (minOf(bitmap.width, bitmap.height) * .03f).toInt()
+            var light = 0
+            var dark = 0
+            for (y in maxOf(0, centerY - radius)..minOf(bitmap.height - 1, centerY + radius)) {
+                for (x in maxOf(0, centerX - radius)..minOf(bitmap.width - 1, centerX + radius)) {
+                    val pixel = bitmap.getPixel(x, y)
+                    if (
+                        Color.red(pixel) > 225 &&
+                            Color.green(pixel) > 225 &&
+                            Color.blue(pixel) > 225
+                    )
+                        light++
+                    if (Color.red(pixel) < 12 && Color.green(pixel) < 12 && Color.blue(pixel) < 12)
+                        dark++
+                }
+            }
             check(
-                (pixel == Color.rgb(94, 234, 212)) == visible,
-                "composed cursor center ${if(visible) "visible" else "absent"}: $name",
+                if (visible) light > 0 && dark > 0 else light == 0 && dark == 0,
+                "composed pointer outline and fill ${if (visible) "visible" else "absent"}: $name",
             )
             val folder =
                 File(runner.targetContext.externalCacheDir, "submenu-acceptance").apply { mkdirs() }
@@ -139,6 +156,7 @@ internal class PointerIdleAcceptance(
                     "saved cursor evidence $name",
                 )
             }
+            return dark
         } finally {
             bitmap.recycle()
         }
@@ -213,6 +231,28 @@ internal class PointerIdleAcceptance(
             read { !session.pointerVisible },
             "abandoned Pad release cannot revive hidden pointer",
         )
+        verifySize()
         return results.toString()
+    }
+
+    private fun verifySize() {
+        val original = session.pointerSize
+        try {
+            main {
+                session.setPointerSize(PointerSize.SMALL)
+                session.move(0f, 0f)
+            }
+            val small = shot("small", true)
+            val position = session.cx to session.cy
+            main { session.setPointerSize(PointerSize.LARGE) }
+            val large = shot("large", true)
+            check(large > small, "larger pointer has a larger rendered fill")
+            check(position == (session.cx to session.cy), "pointer size preserves its hit position")
+        } finally {
+            main {
+                session.setPointerSize(original)
+                session.hideMonitorPointer()
+            }
+        }
     }
 }

@@ -6,6 +6,7 @@ import android.graphics.*
 import android.os.*
 import android.view.*
 import android.widget.*
+import dev.dexdroid.fixture.NavigationFixtureActivity
 import java.io.*
 import java.util.*
 import java.util.concurrent.*
@@ -136,14 +137,26 @@ class CatalogAcceptance(private val runner: Instrumentation?) {
         return row != null && row!!.isShown()
     }
 
-    private fun count(monitor: Boolean): Int {
-        val list =
+    private fun appList(monitor: Boolean): ListView? =
+        find(
+            if (monitor) monitorRoot() else phoneRoot(),
+            if (monitor) "monitor-app-list" else "phone-app-list",
+        )
+            as ListView?
+
+    private fun count(monitor: Boolean): Int = appList(monitor)?.count ?: -1
+
+    private fun searchMatches(monitor: Boolean, query: String, component: ComponentName): Boolean {
+        val search =
             find(
                 if (monitor) monitorRoot() else phoneRoot(),
-                if (monitor) "monitor-app-list" else "phone-app-list",
+                if (monitor) "monitor-app-search" else "phone-app-search",
             )
-                as ListView?
-        return if (list == null) -1 else list!!.getCount()
+                as? EditText
+        val list = appList(monitor) ?: return false
+        return search?.text?.toString() == query &&
+            list.count == 1 &&
+            (list.getItemAtPosition(0) as? AppCatalog.Entry)?.component == component
     }
 
     @Throws(Exception::class)
@@ -223,6 +236,13 @@ class CatalogAcceptance(private val runner: Instrumentation?) {
         try {
             val discovered = AppCatalog.installed(context)
             val diagnostic = ComponentName(context!!, InputTestActivity::class.java!!)
+            val navigationFixture =
+                ComponentName(runner.context, NavigationFixtureActivity::class.java)
+            val phoneQuery = "input test"
+            val monitorQuery = navigationFixture.packageName
+            fun queriesAndResultsMatch(): Boolean =
+                searchMatches(false, phoneQuery, diagnostic) &&
+                    searchMatches(true, monitorQuery, navigationFixture)
             val diagnostics =
                 discovered.stream()!!.filter({ entry -> entry!!.component == diagnostic })!!.count()
             check(diagnostics == 1L, "debug catalog retains exactly one input diagnostic")
@@ -299,21 +319,15 @@ class CatalogAcceptance(private val runner: Instrumentation?) {
             )
             shot("phone-loading", false)
             shot("monitor-loading-r0", true)
-            main({ (find(phoneRoot(), "phone-app-search") as EditText).setText("input test") })
-            main({
-                (find(monitorRoot(), "monitor-app-search") as EditText).setText("dev.dexdroid")
-            })
+            main({ (find(phoneRoot(), "phone-app-search") as EditText).setText(phoneQuery) })
+            main({ (find(monitorRoot(), "monitor-app-search") as EditText).setText(monitorQuery) })
             phoneClose()
             drawn(Runnable({ this.phoneOpen() }), Supplier<View?>({ this.phoneRoot() }))
-            main({ (find(phoneRoot(), "phone-app-search") as EditText).setText("input test") })
+            main({ (find(phoneRoot(), "phone-app-search") as EditText).setText(phoneQuery) })
             check(calls.get() == 1, "both surfaces and reopen share one in-flight discovery")
             gate.get()!!.release.countDown()
             await(
-                {
-                    ui({
-                        (!loading(false) && !loading(true) && count(false) == 1 && count(true) == 1)
-                    })
-                },
+                { ui({ !loading(false) && !loading(true) && queriesAndResultsMatch() }) },
                 "async results preserve both typed queries",
             )
             check(maximum.get() == 1, "discovery is single flight")
@@ -355,11 +369,11 @@ class CatalogAcceptance(private val runner: Instrumentation?) {
             drawn(Runnable({ this.phoneOpen() }), Supplier<View?>({ this.phoneRoot() }))
             drawn(Runnable({ this.monitorOpen() }), Supplier<View?>({ this.monitorRoot() }))
             main({
-                (find(phoneRoot(), "phone-app-search") as EditText).setText("input test")
-                (find(monitorRoot(), "monitor-app-search") as EditText).setText("dev.dexdroid")
+                (find(phoneRoot(), "phone-app-search") as EditText).setText(phoneQuery)
+                (find(monitorRoot(), "monitor-app-search") as EditText).setText(monitorQuery)
             })
             check(
-                ui({ (loading(false) && loading(true) && count(false) == 1 && count(true) == 1) }),
+                ui({ loading(false) && loading(true) && queriesAndResultsMatch() }),
                 "refresh retains usable cached search results with pending indicator",
             )
             shot("monitor-updating-r3", true)
@@ -368,10 +382,7 @@ class CatalogAcceptance(private val runner: Instrumentation?) {
                 { ui({ !loading(false) && !loading(true) }) },
                 "refresh finishes without rebuilding editors",
             )
-            check(
-                ui({ count(false) == 1 && count(true) == 1 }),
-                "refresh preserves queries and results",
-            )
+            check(ui({ queriesAndResultsMatch() }), "refresh preserves queries and results")
             fail.set(true)
             main(Runnable({ catalog!!.invalidate() }))
             await(

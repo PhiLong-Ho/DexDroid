@@ -605,14 +605,16 @@ class ControllerStyle(@JvmField val context: Context?) {
                     )
                     .joinToString("\n")
             )
-            val saved =
-                if (s!!.prefs!!.contains("app." + s!!.activePackage!!))
-                    rotations!![
-                        Math.max(
-                            0,
-                            Math.min(3, s!!.prefs!!.getInt("app." + s!!.activePackage!!, 0)),
-                        )]
-                else "Default"
+            val saved = s.savedOrientationLabel(s.activePackage.orEmpty(), rotations!!)
+            val outputAngle = rotations[s.rotation]
+            val workspace = s.split
+            val live =
+                if (workspace == null) outputAngle
+                else
+                    workspace.selected().let { pane ->
+                        val position = workspace.panePosition(pane)
+                        "$outputAngle\n$position pane · ${workspace.state().orientation(pane).paneLabel()}"
+                    }
             val speed = s!!.scrollSpeed()
             val name = if (speed < .35f) "Slow" else if (speed < .75f) "Normal" else "Fast"
             appSettings!!.setText(
@@ -627,7 +629,7 @@ class ControllerStyle(@JvmField val context: Context?) {
                     name,
                     Math.round(speed * 100),
                     if (s.monitorTouchEnabled()) "On" else "Off",
-                    rotations!![s.rotation],
+                    live,
                     saved,
                     if (s.id >= 0)
                         context.getString(

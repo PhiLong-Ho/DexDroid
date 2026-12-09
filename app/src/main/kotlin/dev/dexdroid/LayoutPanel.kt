@@ -22,18 +22,24 @@ class LayoutPanel(
     init {
         var parent = parent
         style = ControllerStyle(context)
-        row(
-            parent,
-            R.drawable.ic_layout,
-            "Split view",
-            "layout-toggle",
-            {
-                if (session!!.splitEnabled()) "On · End keeps pane 1 and closes pane 2"
-                else "Off · Use two apps together"
-            },
-            { true },
-            { if (session!!.split == null) session!!.enableSplit() else session!!.split!!.end() },
-        )
+        val modes =
+            LayoutModeControls(parent!!, style, session!!, "layout", session::changeLayoutMode)
+        val singleEffect = style.label("", 12)
+        singleEffect.setTag("layout-single-effect")
+        parent.addView(singleEffect)
+        updates.add {
+            modes.refresh(true)
+            val workspace = session.split
+            singleEffect.visibility =
+                if (workspace?.componentAt(1) != null) View.VISIBLE else View.GONE
+            if (workspace != null)
+                singleEffect.text =
+                    singleEffect.context.getString(
+                        R.string.layout_single_effect,
+                        paneName(workspace, 0),
+                        paneName(workspace, 1),
+                    )
+        }
         val targets = LinearLayout(context)
         targets.setTag("layout-targets")
         parent!!.addView(targets, LinearLayout.LayoutParams(-1, -2))
@@ -91,18 +97,6 @@ class LayoutPanel(
             splitControls.setVisibility(if (session!!.splitEnabled()) View.VISIBLE else View.GONE)
         })
         parent = splitControls
-        row(
-            parent,
-            R.drawable.ic_rotation,
-            "Direction",
-            "layout-direction",
-            {
-                if (session!!.split != null && session!!.split!!.state().vertical) "Top / bottom"
-                else "Left / right"
-            },
-            BooleanSupplier({ session!!.splitEnabled() }),
-            { session!!.split!!.direction(!session!!.split!!.state().vertical) },
-        )
         val ratio = style!!.label("Split ratio", 14)
         parent!!.addView(ratio)
         val slider = SeekBar(context)
@@ -176,7 +170,7 @@ class LayoutPanel(
         row(
             parent,
             R.drawable.ic_swap,
-            "Swap panes",
+            { "Swap panes" },
             "layout-swap",
             { "Exchange app positions" },
             BooleanSupplier({ session!!.splitEnabled() }),
@@ -185,28 +179,40 @@ class LayoutPanel(
         row(
             parent,
             R.drawable.ic_fullscreen,
-            "Fullscreen / restore",
+            {
+                if ((session.split?.state()?.maximized ?: -1) >= 0) "Restore both panes"
+                else "Make pane fullscreen"
+            },
             "layout-maximize",
             {
-                if (session!!.split != null && session!!.split!!.state().maximized >= 0)
-                    "Restore split view"
-                else "Expand selected pane"
+                session.split
+                    ?.let {
+                        paneName(
+                            it,
+                            it.state().maximized.takeIf { pane -> pane >= 0 } ?: it.selected(),
+                        )
+                    }
+                    .orEmpty()
             },
             BooleanSupplier({ session!!.splitEnabled() }),
             { session!!.split!!.maximize() },
+            { selectedTarget(restore = true) },
         )
         row(
             parent,
             R.drawable.ic_close,
-            "Close app",
+            { "Close app" },
             "layout-close",
-            { "Clear selected pane; keep the other app" },
-            BooleanSupplier({ session!!.splitEnabled() }),
+            { session.split?.let { paneName(it, it.selected()) }.orEmpty() },
+            BooleanSupplier({
+                session.split?.let { it.componentAt(it.selected()) != null } == true
+            }),
             { session!!.split!!.closeApp() },
+            { selectedTarget() },
         )
         val hint =
             style!!.label(
-                "Workspace orientation applies to both panes. Saved single-view app orientations are retained. Apps may restart when resized.",
+                "Apps may restart when resized. Use Rotate to change a pane’s orientation.",
                 12,
             )
         hint.setTextColor(Color.rgb(155, 155, 155))
@@ -215,14 +221,31 @@ class LayoutPanel(
         refresh()
     }
 
+    private data class PaneTarget(val workspace: SplitWorkspace, val pane: Int, val owner: Long)
+
+    private fun selectedTarget(restore: Boolean = false): PaneTarget? {
+        val workspace = session?.split ?: return null
+        val pane =
+            if (restore && workspace.state().maximized >= 0) workspace.state().maximized
+            else workspace.selected()
+        return PaneTarget(workspace, pane, workspace.appOwnerGeneration(pane))
+    }
+
+    private fun paneName(workspace: SplitWorkspace, pane: Int): String {
+        val component = workspace.componentAt(pane)
+        val app = component?.let { session?.appCatalog?.label(it) ?: it.packageName } ?: "Empty"
+        return "${workspace.panePosition(pane)} · $app"
+    }
+
     private fun row(
         parent: LinearLayout?,
         icon: Int,
-        title: String?,
+        title: () -> String,
         tag: String?,
         current: Supplier<String?>?,
         available: BooleanSupplier?,
         action: Runnable?,
+        target: (() -> PaneTarget?)? = null,
     ) {
         val row = style!!.settingRow(parent!!)
         row.setTag(tag)
@@ -233,13 +256,17 @@ class LayoutPanel(
         labels.setOrientation(LinearLayout.VERTICAL)
         labels.setPadding(style!!.dp(12f), 0, 0, 0)
         row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-        labels.addView(style!!.label(title, 14))
+        val heading = style!!.label("", 14)
+        labels.addView(heading)
         val value = style!!.label("", 12)
         value.setTextColor(Color.rgb(155, 155, 155))
         labels.addView(value)
+        var renderedTarget: PaneTarget? = null
         updates.add({
+            renderedTarget = target?.invoke()
+            heading.text = title()
             value.setText(current!!.get())
-            row.setContentDescription(title + ", " + current!!.get())
+            row.setContentDescription("${heading.text}, ${value.text}")
             val enabled =
                 (available!!.getAsBoolean() && !session!!.busy && !session!!.awaitingConfirmation())
             row.setEnabled(enabled)
@@ -250,7 +277,8 @@ class LayoutPanel(
                 (!refreshing &&
                     available!!.getAsBoolean() &&
                     !session!!.busy &&
-                    !session!!.awaitingConfirmation())
+                    !session!!.awaitingConfirmation() &&
+                    target?.invoke() == renderedTarget)
             ) {
                 action!!.run()
                 refresh()

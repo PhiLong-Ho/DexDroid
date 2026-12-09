@@ -234,7 +234,7 @@ class PhoneMenuAcceptance(
             )
             if (page == "settings")
                 check(
-                    MenuReadabilityAssertions.settings(root()) == 21,
+                    MenuReadabilityAssertions.settings(root()) == 22,
                     "phone Settings labeled vector icons and independent control semantics",
                 )
             val area = Rect()
@@ -567,28 +567,45 @@ class PhoneMenuAcceptance(
         check(phone!!.controllerMenu()!!.isShowing(), "replaced and stale dialog Back stays inert")
     }
 
+    private fun scrollSettingsToBottom(): Int {
+        expectPage("settings")
+        await({ observeMenu("settings", true) }, "Settings is ready for a physical swipe")
+        val owner = phone!!.controllerMenu()
+        val location = IntArray(2)
+        var position = 0
+        repeat(10) { attempt ->
+            var bottom = false
+            var x = 0
+            var startY = 0
+            var endY = 0
+            main {
+                require(owner === phone!!.controllerMenu()) {
+                    "Settings window changed during scroll"
+                }
+                val scroll = root().findViewWithTag<ScrollView>("phone-menu-scroll")
+                require(scroll.isShown && scroll.height > 0) { "Settings viewport is not visible" }
+                position = scroll.scrollY
+                bottom = !scroll.canScrollVertically(1)
+                scroll.getLocationOnScreen(location)
+                x = location[0] + scroll.width / 2
+                startY = location[1] + scroll.height * 4 / 5
+                endY = location[1] + scroll.height / 4
+            }
+            if (bottom && position > 0) return position
+            if (attempt < 9) {
+                DeviceTestSupport.shell(runner, "input -d 0 swipe $x $startY $x $endY 300")
+                runner!!.waitForIdleSync()
+            }
+        }
+        throw AssertionError(
+            "Native Settings swipes did not reach the bottom. Scroll position: $position"
+        )
+    }
+
     @Throws(Exception::class)
     private fun navigationFlow() {
         main({ description(phone!!.getWindow()!!.getDecorView(), "Settings")!!.performClick() })
-        main({
-            (root().findViewWithTag<View?>("phone-menu-scroll") as ScrollView).fullScroll(
-                View.FOCUS_DOWN
-            )
-        })
-        await(
-            {
-                val view = root().findViewWithTag<ScrollView?>("phone-menu-scroll")
-                (view!!.getScrollY() ==
-                    Math.max(
-                        0,
-                        ((view!!.getChildAt(0)!!.getHeight() - view!!.getHeight()) +
-                            view!!.getPaddingTop() +
-                            view!!.getPaddingBottom()),
-                    ))
-            },
-            "Settings smooth scroll settles before recording parent position",
-        )
-        val scroll = (root().findViewWithTag<View?>("phone-menu-scroll") as ScrollView).getScrollY()
+        val scroll = scrollSettingsToBottom()
         check(scroll > 0, "Settings parent is scrolled before child navigation")
         clickText("Diagnostic log")
         expectPage("diagnostics")
@@ -977,12 +994,7 @@ class PhoneMenuAcceptance(
                     throw AssertionError(error)
                 }
             })
-            main({
-                val scroll = root().findViewWithTag<ScrollView?>("phone-menu-scroll")
-                check(scroll != null, "phone Settings content scrolls vertically")
-                scroll!!.fullScroll(View.FOCUS_DOWN)
-            })
-            Thread.sleep(150)
+            scrollSettingsToBottom()
             main({
                 val rect = Rect()
                 check(
@@ -1231,6 +1243,31 @@ class PhoneMenuAcceptance(
             main({
                 card(root().findViewWithTag<View?>("phone-pointer-1")!!, "phone pointer speed")
             })
+            main { root().findViewWithTag<View>("phone-menu-up").performClick() }
+            expectPage("settings")
+            clickText("Pointer size")
+            inspect("pointer-size")
+            val originalSize = session!!.pointerSize
+            val newSize =
+                if (originalSize == PointerSize.LARGE) PointerSize.SMALL else PointerSize.LARGE
+            try {
+                main {
+                    root()
+                        .findViewWithTag<View>("phone-pointer-size-${newSize.ordinal}")
+                        .performClick()
+                }
+                check(
+                    session!!.pointerSize == newSize,
+                    "phone Pointer size applies without closing preview",
+                )
+                check(
+                    session!!.prefs!!.getString("pointerSize", null) == newSize.name,
+                    "phone Pointer size persists",
+                )
+                shot("phone-pointer-size")
+            } finally {
+                main { session!!.setPointerSize(originalSize) }
+            }
             close()
             main({ description(phone!!.getWindow()!!.getDecorView(), "Settings")!!.performClick() })
             clickText("Resolution and DPI")

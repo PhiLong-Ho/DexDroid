@@ -10,7 +10,7 @@ final candidate freeze. This page continues to own UI decisions and delivery.
 
 ```mermaid
 flowchart TD
-    A[Request and draft spec] --> AS{Architecture impact or uncertain?}
+    A[Request, draft spec and applicable interaction review] --> AS{Architecture impact or uncertain?}
     AS -->|Yes| AE[Fresh architecture expert and settled approach]
     AE --> B{UI change?}
     AS -->|No with reason| B
@@ -35,6 +35,14 @@ flowchart TD
     L -->|No| F
     L -->|Yes| M[Commit and authorized delivery]
 ```
+
+## Feature interactions before implementation
+
+Use [Feature Interaction Review](../.agents/skills/feature-interaction-review/SKILL.md)
+for changes that share an existing action, target, state or mode transition.
+Trace the neighboring behavior in source and record a small interaction table
+in the change record. Use those rows in the applicable UI and architecture
+preflights and agree on combined acceptance scenarios before coding.
 
 ## Architecture before implementation
 

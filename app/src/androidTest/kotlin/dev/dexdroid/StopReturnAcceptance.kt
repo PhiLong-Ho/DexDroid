@@ -38,6 +38,7 @@ internal class StopReturnAcceptance {
             })
             try {
                 require(entered.await(3, TimeUnit.SECONDS), "cleanup worker held")
+                android.util.Log.i("DexDroid", "Delayed Stop acceptance started: $label")
                 runner.runOnMainSync(stopAction)
                 // Deliberately exceed the former 250ms restore timer before releasing
                 // real virtual displays, allowing Android's actual task handoff to run.
@@ -53,14 +54,48 @@ internal class StopReturnAcceptance {
                 },
                 "both owned displays removed",
             )
-            await(
-                {
-                    (phone!!.hasWindowFocus() &&
-                        phone!!.getDisplay()!!.getDisplayId() == 0 &&
-                        phone!!.getWindow()!!.getDecorView().isShown())
-                },
-                "existing phone controller foreground after delayed cleanup",
-            )
+            val controller = checkNotNull(phone)
+            var windowState = ""
+            try {
+                await(
+                    {
+                        var focused = false
+                        DeviceTestSupport.onMain(runner) {
+                            val decor = controller.window.decorView
+                            val display = controller.display?.displayId
+                            focused = controller.hasWindowFocus() && display == 0 && decor.isShown
+                            windowState =
+                                "display=$display focus=${controller.hasWindowFocus()} " +
+                                    "shown=${decor.isShown} attached=${decor.isAttachedToWindow} " +
+                                    "visibility=${decor.windowVisibility} destroyed=${controller.isDestroyed}"
+                        }
+                        focused
+                    },
+                    "existing phone controller foreground after delayed cleanup",
+                )
+            } catch (failure: AssertionError) {
+                val displayFocus =
+                    runCatching {
+                            DeviceTestSupport.shell(runner, "dumpsys window displays")
+                                .orEmpty()
+                                .lineSequence()
+                                .map(String::trim)
+                                .filter {
+                                    it.startsWith("Display:") ||
+                                        it.startsWith("mCurrentFocus=") ||
+                                        it.startsWith("mFocusedApp=") ||
+                                        it.startsWith("mTopFocusedDisplayId=")
+                                }
+                                .take(22)
+                                .joinToString("\n")
+                        }
+                        .getOrDefault("Window focus snapshot unavailable")
+                throw AssertionError(
+                    "${failure.message}\nController window: $windowState\n$displayFocus",
+                    failure,
+                )
+            }
+            android.util.Log.i("DexDroid", "Delayed Stop controller focus confirmed: $label")
             require(
                 session.id < 0 && !session.busy && !session.desktopRequested(),
                 "Stop focus return does not restart desktop",
@@ -71,17 +106,6 @@ internal class StopReturnAcceptance {
             val scope =
                 FutureTask<Void?>({
                     require(!helper!!.focusController(-1), "unknown task cannot be focused")
-                    val manager =
-                        session.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager?
-                    for (task in manager!!.getAppTasks()!!) {
-                        val info = task!!.getTaskInfo()
-                        val component = info!!.baseIntent.getComponent()
-                        if (ComponentName(session, InputTestActivity::class.java!!) == component)
-                            require(
-                                !helper!!.focusController(info!!.taskId),
-                                "a migrated input-test task cannot be focused as controller",
-                            )
-                    }
                     null
                 })
             session.desktopWork(scope)
@@ -134,9 +158,67 @@ internal class StopReturnAcceptance {
             } finally {
                 screenshot!!.recycle()
             }
+            val scopeResult =
+                if (label == "single")
+                    rejectNonControllerTask(runner, controller, session, helper!!)
+                else ""
             return ("PASS " +
                 label +
-                " Stop after >700ms worker delay: displays removed, existing controller foreground, stopped Start icon transparent/white/48dp and Settings usable\n")
+                " Stop after >700ms worker delay: displays removed, existing controller foreground, stopped Start icon transparent/white/48dp and Settings usable\n" +
+                scopeResult)
+        }
+
+        private fun rejectNonControllerTask(
+            runner: Instrumentation,
+            controller: MainActivity,
+            session: SessionService,
+            helper: IDeskService,
+        ): String {
+            val component = ComponentName(session, InputTestActivity::class.java)
+            val intent =
+                Intent()
+                    .setComponent(component)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            val fixture =
+                runner.startActivitySync(
+                    intent,
+                    ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle(),
+                )
+            try {
+                await(
+                    {
+                        var focused = false
+                        DeviceTestSupport.onMain(runner) { focused = fixture.hasWindowFocus() }
+                        focused
+                    },
+                    "same-package fixture owns the phone before the refusal check",
+                )
+                val task = DeviceTestSupport.nativeInputTask(runner, 0, component)
+                require(
+                    task >= 0 && task != controller.taskId,
+                    "known separate non-controller phone task",
+                )
+                val attempt = FutureTask<Boolean> { helper.focusController(task) }
+                session.desktopWork(attempt)
+                require(
+                    !attempt.get(5, TimeUnit.SECONDS),
+                    "known same-package non-controller task is rejected",
+                )
+                DeviceTestSupport.onMain(runner) {
+                    require(fixture.hasWindowFocus(), "refusing the task leaves window focus alone")
+                }
+            } finally {
+                DeviceTestSupport.onMain(runner) { fixture.finishAndRemoveTask() }
+            }
+            await(
+                {
+                    var focused = false
+                    DeviceTestSupport.onMain(runner) { focused = controller.hasWindowFocus() }
+                    focused && !session.desktopRequested()
+                },
+                "closing the debug fixture returns to the stopped controller",
+            )
+            return "PASS known same-package non-controller phone task is rejected\n"
         }
 
         @Throws(Exception::class)
@@ -385,13 +467,13 @@ internal class StopReturnAcceptance {
                         )
                         Thread.sleep(25)
                     }
+                    val cleanup = if (secondary) "Secondary" else "Desktop"
+                    val diagnostics = session!!.diagnosticText()
                     require(
-                        session!!
-                            .diagnosticText()
-                            .contains(
-                                "Desktop cleanup failed; cleanup unconfirmed: details omitted"
-                            ),
-                        "cleanup uncertainty is retained without raw injected error details",
+                        diagnostics.contains(
+                            "$cleanup cleanup failed; cleanup unconfirmed: details omitted"
+                        ) && !diagnostics.contains("Injected cleanup confirmation failure"),
+                        "cleanup uncertainty is retained for the affected helper without raw injected details",
                     )
                 } finally {
                     release.countDown()

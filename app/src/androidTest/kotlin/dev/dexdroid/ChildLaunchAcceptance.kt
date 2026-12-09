@@ -78,34 +78,259 @@ class ChildLaunchAcceptance(private val runner: Instrumentation?) {
 
     @Throws(Exception::class)
     private fun tapCenter() {
-        val view = session!!.monitorWindow()!!.getDecorView()
         val down = SystemClock.uptimeMillis()
         for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val event =
-                MotionEvent.obtain(
-                    down,
-                    SystemClock.uptimeMillis(),
-                    action,
-                    view.getWidth() / 2f,
-                    view.getHeight() / 2f,
-                    0,
-                )
-            event!!.setSource(InputDevice.SOURCE_TOUCHSCREEN)
-            try {
-                check(
-                    DeviceTestSupport.injectOnDisplay(event, view.getDisplay()!!.getDisplayId()),
-                    "fixture physical input delivered " + action,
-                )
-            } finally {
-                event!!.recycle()
-            }
+            centerContact(down, action)
             if (action == MotionEvent.ACTION_DOWN) Thread.sleep(50)
+        }
+    }
+
+    private fun centerContact(down: Long, action: Int) {
+        val view = session!!.monitorWindow()!!.decorView
+        val event =
+            MotionEvent.obtain(
+                down,
+                SystemClock.uptimeMillis(),
+                action,
+                view.width / 2f,
+                view.height / 2f,
+                0,
+            )
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        try {
+            check(
+                DeviceTestSupport.injectOnDisplay(event, view.display.displayId),
+                "fixture physical input delivered $action",
+            )
+        } finally {
+            event.recycle()
         }
     }
 
     private fun page(page: String?): Boolean {
         val current = state
         return current != null && page == current!!.getString("page")
+    }
+
+    private fun retiredQueuedMonitorContact(expire: Boolean) {
+        val workerEntered = CountDownLatch(1)
+        val releaseWorker = CountDownLatch(1)
+        val drained = CountDownLatch(1)
+        val count = InputTestActivity.touchEvents
+        session!!.desktopWork {
+            workerEntered.countDown()
+            releaseWorker.await(5, TimeUnit.SECONDS)
+        }
+        try {
+            check(
+                workerEntered.await(2, TimeUnit.SECONDS),
+                "single monitor worker deliberately held",
+            )
+            val pendingContact = SystemClock.uptimeMillis()
+            tapCenter()
+            runner!!.runOnMainSync {
+                if (!expire) session!!.cancelMonitorGesture()
+                session!!.desktopWork { drained.countDown() }
+            }
+            if (expire) Thread.sleep(650)
+            else
+                check(
+                    SystemClock.uptimeMillis() - pendingContact < 400,
+                    "shared cancellation retired contact within its budget",
+                )
+        } finally {
+            releaseWorker.countDown()
+        }
+        check(drained.await(2, TimeUnit.SECONDS), "retired monitor queue drained")
+        val freshContact = SystemClock.uptimeMillis()
+        tapCenter()
+        await(
+            { InputTestActivity.lastUpDownTime >= freshContact },
+            "fresh contact after retired queue received",
+        )
+        check(
+            InputTestActivity.touchEvents == count + 2 &&
+                InputTestActivity.lastDownTime == InputTestActivity.lastUpDownTime,
+            if (expire) "expired contact delivers no events and the next contact completes once"
+            else "shared cancellation drops both queued events and the next contact completes once",
+        )
+    }
+
+    private fun completedQueuedMonitorContacts() {
+        val workerEntered = CountDownLatch(1)
+        val releaseWorker = CountDownLatch(1)
+        val count = InputTestActivity.touchEvents
+        session!!.desktopWork {
+            workerEntered.countDown()
+            releaseWorker.await(5, TimeUnit.SECONDS)
+        }
+        try {
+            check(
+                workerEntered.await(2, TimeUnit.SECONDS),
+                "worker held before two independent contacts",
+            )
+            tapCenter()
+            tapCenter()
+        } finally {
+            releaseWorker.countDown()
+        }
+        await(
+            { InputTestActivity.touchEvents >= count + 4 },
+            "two completed physical taps survive the queue",
+        )
+        check(
+            InputTestActivity.touchEvents == count + 4,
+            "each queued physical tap delivered exactly one DOWN and UP",
+        )
+    }
+
+    private fun cancelAdmittedMonitorContact() {
+        val down = SystemClock.uptimeMillis()
+        val initial = InputTestActivity.touchEvents
+        val canceled = InputTestActivity.cancelEvents
+        centerContact(down, MotionEvent.ACTION_DOWN)
+        await(
+            { InputTestActivity.lastDownTime == down && InputTestActivity.touchEvents > initial },
+            "contact is already admitted before takeover",
+        )
+        val workerEntered = CountDownLatch(1)
+        val releaseWorker = CountDownLatch(1)
+        session!!.desktopWork {
+            workerEntered.countDown()
+            releaseWorker.await(5, TimeUnit.SECONDS)
+        }
+        try {
+            check(
+                workerEntered.await(2, TimeUnit.SECONDS),
+                "worker held before admitted contact's UP",
+            )
+            centerContact(down, MotionEvent.ACTION_UP)
+            runner!!.runOnMainSync { session!!.cancelMonitorGesture() }
+        } finally {
+            releaseWorker.countDown()
+        }
+        await(
+            { InputTestActivity.cancelEvents > canceled },
+            "already admitted contact receives CANCEL",
+        )
+        check(
+            InputTestActivity.cancelEvents == canceled + 1 &&
+                InputTestActivity.touchEvents == initial + 2 &&
+                InputTestActivity.lastUpDownTime != down,
+            "admitted DOWN receives exactly one CANCEL and no UP",
+        )
+    }
+
+    private fun cancelMonitorContactInHelper(release: Boolean) {
+        val controller = checkNotNull(session)
+        val bridgeField =
+            SessionService::class.java.getDeclaredField("bridge").apply { isAccessible = true }
+        val bridge = checkNotNull(controller.primaryBridge())
+        val insideAdmission = CountDownLatch(1)
+        val allowAdmission = CountDownLatch(1)
+        val checked = CountDownLatch(1)
+        val drained = CountDownLatch(1)
+        val originallyCurrent = java.util.concurrent.atomic.AtomicBoolean()
+        val accepted = java.util.concurrent.atomic.AtomicBoolean(true)
+        val blockedEventTime = java.util.concurrent.atomic.AtomicLong()
+        val gatedAction = if (release) MotionEvent.ACTION_UP else MotionEvent.ACTION_DOWN
+        val intercepted =
+            object : IDeskService by bridge {
+                override fun relayMonitorTouch(
+                    display: Int,
+                    event: MotionEvent,
+                    admission: IMonitorTouchAdmission?,
+                ) {
+                    val observed =
+                        if (event.actionMasked != gatedAction) admission
+                        else
+                            admission?.let { original ->
+                                object : IMonitorTouchAdmission.Stub() {
+                                    override fun isCurrent(): Boolean {
+                                        blockedEventTime.set(event.downTime)
+                                        originallyCurrent.set(original.isCurrent())
+                                        insideAdmission.countDown()
+                                        if (!allowAdmission.await(2, TimeUnit.SECONDS)) return false
+                                        return original.isCurrent().also {
+                                            accepted.set(it)
+                                            checked.countDown()
+                                        }
+                                    }
+                                }
+                            }
+                    bridge.relayMonitorTouch(display, event, observed)
+                }
+            }
+        val count = InputTestActivity.touchEvents
+        val initialCancels = InputTestActivity.cancelEvents
+        val initialTouchEnabled = controller.monitorTouchEnabled()
+        check(initialTouchEnabled, "monitor touch enabled before cancellation check")
+        runner!!.runOnMainSync { bridgeField.set(controller, intercepted) }
+        try {
+            if (release) {
+                val down = SystemClock.uptimeMillis()
+                centerContact(down, MotionEvent.ACTION_DOWN)
+                await(
+                    {
+                        InputTestActivity.lastDownTime == down &&
+                            InputTestActivity.touchEvents > count
+                    },
+                    "native DOWN before gating in-flight UP",
+                )
+                Thread.sleep(525)
+                centerContact(down, MotionEvent.ACTION_UP)
+            } else tapCenter()
+            check(
+                insideAdmission.await(2, TimeUnit.SECONDS) && originallyCurrent.get(),
+                if (release) "native helper requested live UP authorization for held contact"
+                else "native helper requested a live admission after readiness",
+            )
+            runner!!.runOnMainSync {
+                controller.setMonitorTouchEnabled(false)
+                controller.desktopWork { drained.countDown() }
+            }
+            if (!release)
+                check(
+                    SystemClock.uptimeMillis() - blockedEventTime.get() in 0 until 480,
+                    "touch disabled while native authorization remains within its contact deadline",
+                )
+            allowAdmission.countDown()
+            check(
+                checked.await(2, TimeUnit.SECONDS) && !accepted.get(),
+                "native helper saw explicit contact revocation",
+            )
+            check(drained.await(2, TimeUnit.SECONDS), "revoked contact drained")
+            if (release) {
+                await(
+                    { InputTestActivity.cancelEvents > initialCancels },
+                    "helper canceled the admitted contact",
+                )
+                check(
+                    InputTestActivity.cancelEvents == initialCancels + 1 &&
+                        InputTestActivity.touchEvents == count + 2 &&
+                        InputTestActivity.lastUpDownTime != blockedEventTime.get(),
+                    "in-flight UP is replaced with one CANCEL",
+                )
+            }
+        } finally {
+            allowAdmission.countDown()
+            runner!!.runOnMainSync {
+                bridgeField.set(controller, bridge)
+                controller.setMonitorTouchEnabled(initialTouchEnabled)
+            }
+        }
+        val freshContact = SystemClock.uptimeMillis()
+        tapCenter()
+        await(
+            { InputTestActivity.lastUpDownTime >= freshContact },
+            "fresh contact after revocation received",
+        )
+        check(
+            InputTestActivity.touchEvents == count + (if (release) 4 else 2) &&
+                InputTestActivity.lastDownTime == InputTestActivity.lastUpDownTime,
+            if (release) "a fresh tap succeeds once after in-flight UP cancellation"
+            else "canceled pending contact delivers nothing and next fresh contact completes once",
+        )
     }
 
     @Throws(Exception::class)
@@ -593,7 +818,8 @@ class ChildLaunchAcceptance(private val runner: Instrumentation?) {
                 { page("parent") && state!!.getInt("display") == session!!.id },
                 "second app placed above remaining app",
             )
-            moveParentToPhone(parent, session!!.id, state!!.getInt("task"))
+            val phoneTask = state!!.getInt("task")
+            moveParentToPhone(parent, session!!.id, phoneTask)
             rendered(true, 0, "remaining-app")
             check(session!!.hasDesktopApp(), "remaining desktop app keeps idle hidden")
             val remainingComponent = ComponentName(context, InputTestActivity::class.java)
@@ -628,10 +854,39 @@ class ChildLaunchAcceptance(private val runner: Instrumentation?) {
                         remainingDisplay,
                         remainingComponent,
                     ) == remainingTask &&
+                    DeviceTestSupport.nativeInputTask(runner, 0, parent) == phoneTask &&
                     page("parent") &&
-                    state!!.getInt("display") == 0,
+                    state!!.getInt("display") == 0 &&
+                    state!!.getInt("task") == phoneTask,
                 "remaining contact preserves task/display and leaves departed app on phone",
             )
+            val phoneWindows =
+                DeviceTestSupport.shell(runner, "dumpsys window displays")
+                    .orEmpty()
+                    .lineSequence()
+                    .map(String::trim)
+                    .dropWhile { !it.startsWith("Display: mDisplayId=0 ") }
+                    .drop(1)
+                    .takeWhile { !it.startsWith("Display: mDisplayId=") }
+                    .filter { it.startsWith("mCurrentFocus=") || it.startsWith("mFocusedApp=") }
+                    .toList()
+            val focusedApp = phoneWindows.firstOrNull { it.startsWith("mFocusedApp=") }.orEmpty()
+            val focusWindow = phoneWindows.firstOrNull { it.startsWith("mCurrentFocus=") }.orEmpty()
+            val components = listOf(parent.flattenToString(), parent.flattenToShortString())
+            check(
+                components.any { focusedApp.contains(" $it t$phoneTask}") } &&
+                    (focusWindow == "mCurrentFocus=null" ||
+                        components.any { focusWindow.endsWith(" $it}") }),
+                "monitor contact leaves the departed app as the phone target ($phoneWindows)",
+            )
+            if (Build.VERSION.SDK_INT == 30) {
+                retiredQueuedMonitorContact(expire = true)
+                retiredQueuedMonitorContact(expire = false)
+                cancelMonitorContactInHelper(release = false)
+                completedQueuedMonitorContacts()
+                cancelAdmittedMonitorContact()
+                cancelMonitorContactInHelper(release = true)
+            }
             // Isolate a fresh desktop to check a genuine app exit as well as reparenting.
             val previous = session!!.id
             runner!!.runOnMainSync({

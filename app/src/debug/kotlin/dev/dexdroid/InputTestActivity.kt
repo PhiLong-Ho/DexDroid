@@ -86,7 +86,11 @@ open class InputTestActivity : Activity() {
         public override fun onTouchEvent(e: MotionEvent): Boolean {
             touchEvents++
             lastDownTime = e.getDownTime()
-            if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) cancelEvents++
+            if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                lastCancelPointerCount = e.pointerCount
+                lastCancelPointerId = e.getPointerId(0)
+                cancelEvents++
+            }
             if (e.getActionMasked() == MotionEvent.ACTION_UP) {
                 lastUpX = e.getRawX()
                 lastUpY = e.getRawY()
@@ -154,6 +158,8 @@ open class InputTestActivity : Activity() {
         @Volatile @JvmField var wheelEvents: Int = 0
         @Volatile @JvmField var backEvents: Int = 0
         @Volatile @JvmField var cancelEvents: Int = 0
+        @Volatile @JvmField var lastCancelPointerCount: Int = 0
+        @Volatile @JvmField var lastCancelPointerId: Int = -1
         @Volatile @JvmField var lastPointer0: Int = -1
         @Volatile @JvmField var lastPointer1: Int = -1
         // Absolute display coordinates, including any system-bar window inset.

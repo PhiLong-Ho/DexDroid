@@ -18,7 +18,11 @@ internal data class WorkspaceSnapshot(
     val first: App?,
     val second: App?,
 ) {
-    data class App(val component: String, val label: String) {
+    data class App(
+        val component: String,
+        val label: String,
+        val orientation: AppOrientation = AppOrientation.FOLLOW,
+    ) {
         init {
             require(component.length in 3..512 && component.count { it == '/' } == 1)
             require(component.none { it.isWhitespace() || it.isISOControl() })
@@ -34,7 +38,14 @@ internal data class WorkspaceSnapshot(
         require(rotation in 0..3 && selected in 0..1 && maximized in -1..1)
         require(ratio.isFinite() && ratio >= 0.25f && ratio <= 0.75f)
         require(first != null || second != null)
-        require(split || (first != null && second == null && selected == 0 && maximized == -1))
+        require(
+            split ||
+                (first != null &&
+                    first.orientation == AppOrientation.FOLLOW &&
+                    second == null &&
+                    selected == 0 &&
+                    maximized == -1)
+        )
         require(maximized < 0 || maximized == selected)
         require(
             first == null ||
@@ -61,7 +72,12 @@ internal data class WorkspaceSnapshot(
             else {
                 val left = if (swapped) second else first
                 val right = if (swapped) first else second
-                "${if (vertical) "Up" else "Left"}: ${left?.label ?: "Empty"}\n${if (vertical) "Down" else "Right"}: ${right?.label ?: "Empty"}"
+                fun label(app: App?): String {
+                    if (app == null) return "Empty"
+                    return if (app.orientation == AppOrientation.FOLLOW) app.label
+                    else app.label + " · " + app.orientation.label
+                }
+                "${if (vertical) "Up" else "Left"}: ${label(left)}\n${if (vertical) "Down" else "Right"}: ${label(right)}"
             }
         val layout =
             if (!split) "Single view"
@@ -81,7 +97,7 @@ internal data class WorkspaceSnapshot(
     fun encode(): String {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
-            out.writeInt(1)
+            out.writeInt(2)
             out.writeBoolean(split)
             out.writeBoolean(vertical)
             out.writeBoolean(swapped)
@@ -94,6 +110,7 @@ internal data class WorkspaceSnapshot(
                 if (app != null) {
                     out.writeUTF(app.component)
                     out.writeUTF(app.label)
+                    out.writeInt(app.orientation.code)
                 }
             }
         }
@@ -104,7 +121,8 @@ internal data class WorkspaceSnapshot(
         fun decode(value: String): WorkspaceSnapshot {
             require(value.length in 1..8192)
             DataInputStream(ByteArrayInputStream(Base64.getDecoder().decode(value))).use { input ->
-                require(input.readInt() == 1)
+                val version = input.readInt()
+                require(version == 1 || version == 2)
                 val split = input.readBoolean()
                 val vertical = input.readBoolean()
                 val swapped = input.readBoolean()
@@ -112,8 +130,15 @@ internal data class WorkspaceSnapshot(
                 val selected = input.readInt()
                 val maximized = input.readInt()
                 val rotation = input.readInt()
-                fun app(): App? =
-                    if (input.readBoolean()) App(input.readUTF(), input.readUTF()) else null
+                fun app(): App? {
+                    if (!input.readBoolean()) return null
+                    val component = input.readUTF()
+                    val label = input.readUTF()
+                    val orientation =
+                        if (version == 1) AppOrientation.FOLLOW
+                        else requireNotNull(AppOrientation.fromCode(input.readInt()))
+                    return App(component, label, orientation)
+                }
                 val result =
                     WorkspaceSnapshot(
                         split,

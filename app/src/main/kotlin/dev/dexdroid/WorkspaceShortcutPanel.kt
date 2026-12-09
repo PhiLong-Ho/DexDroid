@@ -20,6 +20,7 @@ internal class WorkspaceShortcutPanel(
     private val status = style.readingLabel("")
     private val saveTitle = style.label("Save current workspace", 14)
     private val save: View
+    private val restore: View
     private val pin: View
     private val clear: View
 
@@ -36,6 +37,16 @@ internal class WorkspaceShortcutPanel(
         saved.tag = "$prefix-workspace-saved"
         style.readingSpacing(saved)
         parent.addView(saved)
+        restore =
+            action(
+                parent,
+                style.label("Restore workspace", 14),
+                "Replace the current monitor arrangement with the saved one",
+                "restore",
+            ) {
+                val owner = session.workspaceShortcut
+                if (owner.saved != null && !owner.busy) owner.request()
+            }
         pin =
             action(
                 parent,
@@ -96,6 +107,7 @@ internal class WorkspaceShortcutPanel(
         val icon =
             when (key) {
                 "save" -> R.drawable.ic_save
+                "restore" -> R.drawable.ic_layout
                 "pin" -> R.drawable.ic_apps
                 else -> R.drawable.ic_reset
             }
@@ -133,9 +145,11 @@ internal class WorkspaceShortcutPanel(
             if (owner.saved == null) "Save current workspace" else "Update saved workspace",
         )
         save.contentDescription = saveTitle.text
+        restore.contentDescription = "Restore workspace. Replaces the current monitor arrangement."
         pin.contentDescription = "Add to phone Home screen"
         clear.contentDescription = "Clear saved workspace"
         enabled(save, snapshot != null && !owner.busy)
+        enabled(restore, owner.saved != null && !owner.busy)
         enabled(pin, owner.saved != null && !owner.busy)
         enabled(clear, owner.saved != null || owner.active)
         text(status, owner.message)

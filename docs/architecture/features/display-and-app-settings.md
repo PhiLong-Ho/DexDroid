@@ -4,21 +4,54 @@
 
 ## Scope and source
 
-SessionService owns selected output geometry, reversible display preview and per-app rotation/scroll preferences. Geometry maps both pixels and input; physical signal modes, rendering dimensions and UI DPI are distinct.
+SessionService owns selected output geometry and reversible display preview. The
+shared AppProfilePanel keeps the editor pointed at a named package and persists
+through AppPreferences. Geometry maps pixels and input. Physical signal modes,
+rendering dimensions and UI DPI are distinct.
 
-Source entry points: [SessionService.kt](../../../app/src/main/kotlin/dev/dexdroid/SessionService.kt); [Geometry.kt](../../../app/src/main/kotlin/dev/dexdroid/Geometry.kt); [DeskService.kt](../../../app/src/main/kotlin/dev/dexdroid/DeskService.kt); [ControllerStyle.kt](../../../app/src/main/kotlin/dev/dexdroid/ControllerStyle.kt). Read current symbols and requirement checks
+Source entry points: [SessionService.kt](../../../app/src/main/kotlin/dev/dexdroid/SessionService.kt); [AppProfilePanel.kt](../../../app/src/main/kotlin/dev/dexdroid/AppProfilePanel.kt); [AppPreferences.kt](../../../app/src/main/kotlin/dev/dexdroid/AppPreferences.kt); [SplitWorkspace.kt](../../../app/src/main/kotlin/dev/dexdroid/SplitWorkspace.kt); [Geometry.kt](../../../app/src/main/kotlin/dev/dexdroid/Geometry.kt); [DeskService.kt](../../../app/src/main/kotlin/dev/dexdroid/DeskService.kt). Read current symbols and requirement checks
 before changing behavior; this page is a high-level map, not an exhaustive call graph.
 
 ## Component overview
 
 ```mermaid
 flowchart LR
-    UI[Shared display and app settings] --> Session[SessionService state]
+    UI[Shared display settings] --> Session[SessionService state]
+    Editor[Shared AppProfilePanel] --> Session
+    Session --> AppPrefs[Named package AppPreferences]
+    Session --> Split[SplitWorkspace app owner]
     Session --> Prefs[Confirmed SharedPreferences]
     Session --> Geometry[Geometry and staged host bounds]
     Geometry --> Worker[Native resize on worker]
     Worker --> Preview[Keep or Revert preview]
     Preview --> Commit[Commit or restore previous configuration]
+```
+
+## App settings and phone scroll
+
+An explicit workspace or one-time launch choice wins over a saved semantic
+orientation. Without either choice, Split uses Follow pane. Single uses an
+existing legacy rotation before its session default. Saving a semantic choice
+or resetting the package clears the legacy value.
+
+```mermaid
+sequenceDiagram
+    participant UI as AppProfilePanel
+    participant Pad as Phone touchpad
+    participant S as SessionService
+    participant P as AppPreferences
+    participant W as SplitWorkspace
+    UI->>S: Save the editor's captured package
+    S->>P: Update its named defaults
+    Pad->>S: Capture the selected app and resolve its scroll profile
+    S->>P: Read the selected package defaults
+    S->>W: Capture the pane, selection generation and app generation
+    alt Owner still current
+        Pad->>S: Relay scroll using the captured profile
+        S->>W: After shell hit testing, share fitted content anchor for Swipe and Wheel
+    else Owner changed
+        Pad->>S: Cancel the old contact and await a fresh gesture
+    end
 ```
 
 ## Representative sequence

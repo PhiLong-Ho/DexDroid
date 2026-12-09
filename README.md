@@ -46,9 +46,9 @@ Device tests and supervisor-wrapped host commands print an attach command for th
 3. Use the phone pad: move/tap to point/click, two fingers to scroll or pinch,
    three fingers right for Back. The pad header has **Scroll** left, **Touchpad + Info**
    centered and **Back** right. Tap Info for an illustrated gesture quick reference.
-   The pointer fades after five idle seconds and returns on pad input; held gestures
-   keep it visible. Android's separate hardware mouse cursor is unchanged.
-   **Settings → App settings** has Scroll, Save and Reset.
+   The touchpad arrow fades after five idle seconds and returns on pad input.
+   Adjust it in **Settings → Input → Pointer size**.
+   **Settings → App settings → Choose an app** edits its launch orientation and scrolling, even before it opens.
 4. On the monitor, swipe inward from either side for Back, up from the bottom for
    Apps, or down from the top for Controls. On modern Android start just inside
    system-bar areas. Monitor search supports local keys and hardware editing
@@ -82,12 +82,12 @@ Device tests and supervisor-wrapped host commands print an attach command for th
    Apply a profile and **Keep** to remember it for that monitor; use **Update from
    current** to change a saved snapshot. Recognized monitors restore it on startup.
 
-7. In **Apps**, tap **Left-right / Up-down** to enable split immediately,
-   including from fullscreen, or **Single** to return to one pane. In split view,
-   tap **Left/Right** or **Up/Down** beside an app to open it on that side.
-   **Layout** contains ratio, swap and fullscreen/restore controls; drag the divider
-   to resize. A pressed launch action gently highlights its destination.
-   Layout settings survive reopening. Ending split keeps pane 1 and closes pane 2.
+7. In **Apps** or **Layout**, select **Left/right**, **Up/down**, or **Single**.
+   Global **Apps** offers both destinations beside each app. A named **Open**
+   action in **Layout** goes straight to that pane's picker. Hold the app row
+   or its destination button for a one-time orientation. **Layout** also has
+   ratio, Swap, and fullscreen controls. Use **Rotate** to change monitor
+   orientation or rotate an app in Split. Save launch preferences in **App settings**.
 
 **Audio** chooses a connected output for this session, or **System default** to
 release the override. This changes the phone-wide default media route; calls and
@@ -95,9 +95,10 @@ app-specific outputs may differ. Availability depends on Android/OEM privileges.
 If only System is shown with an unavailable explanation, use Android's or the
 media app's output controls where available; DexDroid cannot override that limit.
 
-**Settings → Workspace shortcut** saves the current apps, split layout and rotation.
-Choose **Add to phone Home screen** and confirm if prompted. **Restore workspace**
-replaces the current arrangement; app-internal pages are not saved. Resolution/DPI
+**Settings → Workspace shortcut** saves the apps, split layout, pane orientations
+and whole-monitor rotation.
+Tap **Restore workspace** there on either screen to replace the current arrangement.
+**Add to phone Home screen** also gives you a launcher shortcut. Resolution/DPI
 follow the connected monitor profile. Use **Update saved workspace** after rearranging.
 If no icon appears, see **User guide → Workspace shortcut** for permission checks.
 

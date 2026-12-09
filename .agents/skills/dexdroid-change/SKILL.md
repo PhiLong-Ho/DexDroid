@@ -10,6 +10,11 @@ skill and a fresh expert for possible architectural or uncertain impact. Record
 findings/decision and revisit material departures; this is separate from UI and
 the two final approvals.
 
+If the change overlaps an existing action, state owner or mode transition, apply
+the [Feature Interaction Review skill](../feature-interaction-review/SKILL.md)
+while drafting the contract. Give the existing preflight reviewers the affected
+combinations and map agreed outcomes to focused acceptance.
+
 Use `docs/CODING_PRACTICE.md` for targeted iteration, complete candidate checks,
 source-bound evidence reuse, timings/rerun reasons and a freeze before final reviews.
 Reconcile reusable workflow changes with agent-dev-template; keep Android details here.

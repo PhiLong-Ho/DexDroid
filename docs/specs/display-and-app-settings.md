@@ -51,20 +51,26 @@ and reset outcomes.
 **Acceptance Scenarios**:
 
 1. **Given** a DexDroid-selected app, **When** a launch orientation is chosen, **Then** one-time
-   choice precedes saved app rotation, which precedes the session default.
+   or workspace choice precedes the saved semantic orientation, which precedes
+   Follow pane in Split or the default rotation in Single.
 2. **Given** a selected app, **When** scroll mode or 20/50/100 percent speed changes, **Then**
    current values update and persist immediately for that app.
 3. **Given** an app without overrides, **When** it opens, **Then** Tachiyomi uses Swipe/20 percent
    and other apps Wheel/50 percent.
 4. **Given** an app profile, **When** Save app, one-time launch or Reset app is used, **Then** only
    the intended app changes; one-time launch leaves saved preferences intact.
+5. **Given** the app is closed or another app has focus, **When** I save its
+   App settings from either screen, **Then** the editor keeps the named package
+   and applies its choices to the next launch and future phone scrolls.
 
 ### Edge Cases
 
 - Recommendation uses valid confirmed settings or reliable preferred/current output; largest
   advertised mode is not assumed native.
-- Direction/speed apply to phone scrolling, not native monitor swipes. Split view uses workspace
-  rotation and preserves saved single-view orientation.
+- Direction and speed apply to phone scrolling. The app receiving a split phone
+  scroll also supplies the mode and speed. Native monitor swipes use Android input.
+- Single retains an existing legacy rotation until the app's semantic choice is
+  explicitly saved or reset. A saved semantic choice applies in both layouts.
 
 ## Requirements
 

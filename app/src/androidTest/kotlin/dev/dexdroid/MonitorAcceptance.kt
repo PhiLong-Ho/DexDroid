@@ -131,7 +131,14 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
     private fun injectedContactCleanup() {
         val point = physical(session!!.width() * .5f, session!!.height() * .6f)
         val cancelled = InputTestActivity.cancelEvents
+        val count = InputTestActivity.touchEvents
         event(MotionEvent.ACTION_DOWN, arrayOf<FloatArray?>(point))
+        await(
+            {
+                InputTestActivity.touchEvents == count + 1 && InputTestActivity.lastDownTime == down
+            },
+            "native fixture owns DOWN before cleanup exercise",
+        )
         event(
             MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
             arrayOf<FloatArray?>(point, floatArrayOf(point[0] + 30, point[1] + 30)),
@@ -140,12 +147,24 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
             MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
             arrayOf<FloatArray?>(point, floatArrayOf(point[0] + 30, point[1] + 30)),
         )
+        await(
+            {
+                InputTestActivity.touchEvents == count + 3 && InputTestActivity.lastDownTime == down
+            },
+            "native fixture owns the remaining pointer before cleanup",
+        )
         DeviceTestSupport.cancelInjectedMonitor(runner)
         contactViewport = null
         plannedViewport = null
         await(
             { InputTestActivity.cancelEvents > cancelled },
             "fixture cleanup cancels remaining nonzero pointer after pointer-up",
+        )
+        check(
+            InputTestActivity.cancelEvents == cancelled + 1 &&
+                InputTestActivity.lastCancelPointerCount == 1 &&
+                InputTestActivity.lastCancelPointerId == 7,
+            "fixture cleanup cancels exactly the admitted nonzero pointer",
         )
         val previousUp = InputTestActivity.lastUpDownTime
         event(MotionEvent.ACTION_DOWN, arrayOf<FloatArray?>(point))
@@ -315,7 +334,7 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
                 )
                 if (value == "settings") {
                     check(
-                        MenuReadabilityAssertions.settings(session!!.monitorShellView()!!) == 21,
+                        MenuReadabilityAssertions.settings(session!!.monitorShellView()!!) == 22,
                         "monitor Settings labeled vectors and independent native controls",
                     )
                     val version =
@@ -517,7 +536,12 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
         }
         val retired = root().findViewWithTag<android.widget.EditText>("monitor-settings-search")
         main {
-            SettingsSearchAssertions.query(root(), "monitor", "mouse", setOf("pointer", "center"))
+            SettingsSearchAssertions.query(
+                root(),
+                "monitor",
+                "mouse",
+                setOf("pointer", "pointer-size", "center"),
+            )
         }
         click("monitor-close")
         page("closed")
@@ -646,6 +670,28 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
             session!!.prefs!!.getFloat("speed", 0f) == (if (selected == 0) 1f else 1.6f),
             "monitor pointer choice applies and returns to Settings " + rotation,
         )
+        click("monitor-pointer-size")
+        page("pointer-size")
+        val originalSize = session!!.pointerSize
+        val newSize =
+            if (originalSize == PointerSize.SMALL) PointerSize.LARGE else PointerSize.SMALL
+        try {
+            click("monitor-pointer-size-${newSize.ordinal}")
+            page("pointer-size")
+            check(
+                session!!.pointerSize == newSize,
+                "monitor Pointer size changes while preview is open",
+            )
+            check(
+                session!!.prefs!!.getString("pointerSize", null) == newSize.name,
+                "monitor Pointer size persists",
+            )
+            textScreenshot("pointer-size-r" + rotation)
+        } finally {
+            main { session!!.setPointerSize(originalSize) }
+        }
+        click("monitor-up")
+        page("settings")
         for (child in
             arrayOf<Array<String?>?>(
                 arrayOf<String?>("monitor-profiles", "profiles"),

@@ -1,0 +1,40 @@
+{
+  "scope": "Selected inspected synthetic Android 11 development captures. The split suite has an independent later assertion failure. The clipped chooser capture is retained in the local run archive and excluded from this visual reference. No golden approval or hardware claim.",
+  "product_apk_sha256": "af50c1a09f46de52c64f69fb497ddf50e3b093ac080c41f7b922ff9bf8d52ecb",
+  "runs": [
+    {
+      "suite": "workspace",
+      "archive_descriptor": "../../testresults/0.20.0/split-workflow/pane-workspace/archive.json",
+      "archive_sha256": "10fd7824bce436ddf25b7881cc54626b77d6a66c38d6284af7b03f6ecd9814d4",
+      "captures": [
+        {
+          "path": "workspace/selected-captures/monitor-saved-r1.png",
+          "capture_utc": "2026-12-07T16:15:51+00:00",
+          "sha256": "8644d55638f7ec18aee0b98f1eff8b4742a34f8801f89c80a65c0785a48fbabe"
+        }
+      ]
+    },
+    {
+      "suite": "split",
+      "archive_descriptor": "../../testresults/0.20.0/split-workflow/pane-split-attempt/archive.json",
+      "archive_sha256": "89e385a5bba8e8b754073b274765250bb6e4f8780f598ea26af72b6ebe272579",
+      "captures": [
+        {
+          "path": "split/selected-captures/phone-named-app-profile.png",
+          "capture_utc": "2026-12-07T16:17:02+00:00",
+          "sha256": "6e894ae54e8cf5e8d839294c031379e3998627297337496b9d2a6f7d737ab8a4"
+        },
+        {
+          "path": "split/selected-captures/phone-split-pane-orientation.png",
+          "capture_utc": "2026-12-07T16:17:35+00:00",
+          "sha256": "6f8cfea886e8dc8de24392b954e684c23e44a90a259c0296568fb197f830a56b"
+        },
+        {
+          "path": "split/selected-captures/monitor-split-flipped-app.png",
+          "capture_utc": "2026-12-07T16:17:36+00:00",
+          "sha256": "af5b6cf100f03139f6fae457d5b6ad5172957dd05bc277d8b9fbf572fd494a6c"
+        }
+      ]
+    }
+  ]
+}

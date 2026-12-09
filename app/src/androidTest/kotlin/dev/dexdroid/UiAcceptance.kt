@@ -5,6 +5,7 @@ import android.content.*
 import android.os.*
 import android.view.*
 import android.widget.Button
+import dev.dexdroid.fixture.LaunchParentActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.function.BooleanSupplier
@@ -274,8 +275,18 @@ open class UiAcceptance(private val runner: Instrumentation?) {
             results.append(SetupPanelAcceptance.run(runner!!, controller as MainActivity?))
             results.append(PhoneMenuAcceptance(runner, controller as MainActivity?, session).run())
             val test = ComponentName(targetContext!!, InputTestActivity::class.java!!)
-            runOnMainSync({ session!!.launch(test, null) })
-            await({ !session!!.busy }, "external app configuration ready")
+            val stopFixture =
+                ComponentName("dev.dexdroid.test", LaunchParentActivity::class.java.name)
+            val desktopDisplay = session!!.id
+            runOnMainSync({ session!!.launch(stopFixture, null) })
+            await(
+                {
+                    !session!!.busy &&
+                        session!!.id == desktopDisplay &&
+                        DeviceTestSupport.nativeInputTask(runner, desktopDisplay, stopFixture) >= 0
+                },
+                "independent app occupies the original display before delayed Stop",
+            )
             Thread.sleep(600)
             results.append(
                 StopReturnAcceptance.run(

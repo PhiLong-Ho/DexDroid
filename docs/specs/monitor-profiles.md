@@ -73,7 +73,8 @@ snapshots and bindings independently.
 - **FR-020** (DX-MONITOR-001): Named monitor profiles support shared phone/monitor create, rename,
   explicit update and delete with validated names and independent snapshots.
 - **FR-021** (DX-MONITOR-002): Profile application previews dimensions/DPI/rotation and binds only
-  on Keep; Revert/timeout/Stop/failure preserve the old association, with input and app overrides
+  on Keep. A profile action during an active split pane resize leaves confirmation closed.
+  Revert/timeout/Stop/failure preserve the old association, with input and app overrides
   intact.
 - **FR-022** (DX-MONITOR-003): Monitor bindings restore valid profiles automatically, fall back
   safely, migrate legacy settings once and allow forgetting without deleting named profiles.
