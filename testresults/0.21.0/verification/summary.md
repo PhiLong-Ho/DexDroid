@@ -56,3 +56,7 @@ UP queued or already in transit to the helper.
 - The [change record](../../../docs/changes/release-0.21.0.md) records old Child failures,
   the controlled comparisons, the repair and the measured touch samples.
 - The [archive descriptor](archive.json) identifies the verified private ZIP for these runs.
+- The Gradle 8.14.8 follow-up rebuilt identical debug app and companion payloads.
+  The complete default-signed APK hashes match the files from before device-test
+  signing. The new host checks and comparison are retained separately.
+  No new hardware check was run for the build-tool patch. [Wrapper host archive](gradle/archive.json)

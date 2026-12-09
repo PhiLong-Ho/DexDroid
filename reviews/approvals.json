@@ -1,22 +1,22 @@
 {
   "schema_version": 1,
-  "candidate_sha256": "536325711823de1a3d56ce1ba2b72fe02980f3f6bf427e42816fe2289fd215ac",
+  "candidate_sha256": "10e9c93c7705f7d9a9aa8c79c3c446afd313481ca9b1ea31e6629aada07bca75",
   "reviews": [
     {
-      "agent_id": "/root/release_021_final_cedar",
+      "agent_id": "/root/release_021_final_pine",
       "fresh_agent": true,
       "verdict": "approve",
-      "reviewed_at": "2026-12-09T14:55:47Z",
-      "scope": "Independent cumulative review from published v0.20.0 of the exact final tree and architecture attestation, spec, Kotlin/AIDL, shared launcher, Split owner generations, Android 11 touch and Stop, workspace v1/v2, coverage, diagrams, privacy and delivery.",
-      "summary": "Approved with no blockers. Verified both candidate digests, the sole architecture-attestation delta, all 5,147 private archive members, final APK and 3,203-assertion Split evidence, 17 capture hashes, Mermaid and host checks. Earlier physical results retain their APK scope. Full final APK sweep, other OEM/API behavior, Android 16 delayed Stop, custom titles, queue saturation and broader accessibility and latency remain unverified. Hosted branch, signing, report and archive gates remain required."
+      "reviewed_at": "2026-12-09T15:14:19Z",
+      "scope": "Independent cumulative v0.20.0-to-v0.21.0 review of requirements, Split ownership, Android 11 input, workspace behavior, wire and evidence scope, Gradle wrapper patch and release privacy.",
+      "summary": "Approved with no blockers. Exact final tree and architecture-only delta matched. Both archives, official checksums, Gradle 8.14.8 quality and release Kotlin outcomes, 325 JVM passes, 211 tooling passes and one skip, and both rebuilt APK payloads verified. Earlier physical results keep their recorded APK scope. Hosted branch, signing, report and archive gates remain required."
     },
     {
-      "agent_id": "/root/release_021_final_maple",
+      "agent_id": "/root/release_021_final_elm",
       "fresh_agent": true,
       "verdict": "approve",
-      "reviewed_at": "2026-12-09T14:55:12Z",
-      "scope": "Independent cumulative review from published v0.20.0 of the exact staged tree, architecture attestation, shared menus, Split reveal/orientation/input-fence owners and rollback, Android 11 touch and Stop, workspace v1/v2, diagrams, acceptance, privacy and release gates.",
-      "summary": "Approved with no blockers. Reproduced both digests and verified sole architecture-attestation delta, privacy, documentation, coverage, private archive, APK and rendered-diagram bindings, 3,203 Split assertions and host checks. Earlier physical results retain their APK scope. Full final sweep, Android 16 delayed Stop, broader OEM/API, custom titles, queue saturation, accessibility and latency remain unverified. Branch protection and hosted signing, report and archive gates remain required."
+      "reviewed_at": "2026-12-09T15:15:55Z",
+      "scope": "Independent cumulative v0.20.0-to-v0.21.0 review of spec and shared picker/scroll ownership, Split launch, Android 11 native input and Stop, workspace, diagrams, pinned wrapper, private evidence and release workflow.",
+      "summary": "Approved with no blockers. Verified exact final and pre-attestation digests, only the architecture attestation added, published wrapper checksums, both archives, 325 JVM passes and 211 tooling passes with one Windows symlink skip. Both APK payloads match the scoped Android 11 evidence, including 3,203 final Split assertions. Full final-pair sweep, wider OEM/API coverage and accessibility/latency remain unverified. Hosted branch, signing, report and archive gates remain required."
     }
   ]
 }

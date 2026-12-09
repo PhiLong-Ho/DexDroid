@@ -48,7 +48,7 @@ Python 3.10+. Use the repository Gradle wrapper. The bundled Android Studio JDK
 also works; do not commit SDK paths or signing material. Maintained Android
 sources are Kotlin under each source set's `kotlin/` directory; generated AIDL
 Java remains generated. Build scripts use Kotlin DSL. The wrapper pins Gradle
-8.14.7, AGP 8.10.1 and Kotlin 2.2.21 with JVM target 17.
+8.14.8, AGP 8.10.1 and Kotlin 2.2.21 with JVM target 17.
 
 ```powershell
 git clone https://github.com/PhiLong-Ho/DexDroid.git

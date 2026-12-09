@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "019615e3a6385e10443ef2e373ee67d0b82bd5355f385996f2b011911ae05cdf",
+  "archive_bytes": 47353,
+  "file_count": 43,
+  "raw_bytes": 154453,
+  "created_utc": "2026-12-09T15:06:07.623910+00:00",
+  "context": {
+    "scope": "Local Gradle 8.14.8 wrapper patch check. Host quality, debug and test assembly, release Kotlin compile, tooling and exact non-signature APK payload comparison; no new device run.",
+    "packaging_commit": "4ef9f1f0f93b9125c9002e454808c13d7544a494",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\0.21.0-gradle-8.14.8-verification\\evidence.zip"
+  }
+}

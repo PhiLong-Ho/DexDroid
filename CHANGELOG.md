@@ -43,6 +43,7 @@ Verification details and raw evidence live in [testresults](testresults/README.m
   [release scope and verification](docs/changes/release-0.21.0.md).
 - Request the return to the existing phone window without animation on Android 11
   when stopping the desktop.
+- Pin the Gradle wrapper to 8.14.8 and verify its distribution checksum.
 
 ## [0.20.0]
 

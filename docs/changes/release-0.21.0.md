@@ -573,7 +573,7 @@ rendering excluded. Host quality and release Kotlin compilation passed. The
 keeps the preceding phone UI, Monitor, Child and native Chrome Stop results on
 their original APKs and links the renewed private archive.
 
-## Final release architecture approval
+## Architecture approval before hosted toolchain validation
 
 Fresh read-only reviewer `/root/release_021_hidden_reveal_arch` approved DexDroid
 v0.21.0, version code 54, at `2026-12-09T14:50:26Z` with no blocking findings.
@@ -604,3 +604,56 @@ The full final-pair hardware sweep, wider OEM/API coverage, Android 16 delayed
 Stop, custom window titles, queue saturation and broader latency and accessibility
 remain unverified. Hosted signed packaging, report and archive binding, and two
 fresh final approvals remain required. [Hardware verification](../../testresults/0.21.0/verification/summary.md)
+
+## Hosted Gradle patch follow-up
+
+The first reviewed branch commit `4ef9f1f0f93b9125c9002e454808c13d7544a494`
+passed the local checks on Gradle 8.14.7. The protected PR's online Android lint
+rejected that version after Gradle published 8.14.8. The two final approvals for
+the earlier commit remain in its Git history. The failure and host evidence
+are recorded by [the first PR host run](https://github.com/PhiLong-Ho/DexDroid/actions/runs/48330130063).
+
+Scoped architecture reviewer `/root/gradle_patch_delivery_preflight` approved
+updating only the distribution URL and SHA-256. The existing wrapper JAR
+matches the checksum Gradle publishes for both patch releases. The Android
+plugin, Kotlin version and lint policy remain pinned. This changes the host
+build tool and requires fresh release review. [Gradle checksum reference](https://gradle.org/release-checksums/#8.14.8)
+
+Gradle 8.14.8 passed a fresh local `qualityCheck`, debug and test APK assembly,
+and release Kotlin compilation. The regenerated default-signed debug app and
+companion APK hashes matched the original pre-resigning hashes exactly. All 50
+app and 14 companion entries excluding signature files also matched the
+signed Android 11 test pair. The earlier physical runs retain their original
+APK identities. The [wrapper host archive](../../testresults/0.21.0/verification/gradle/archive.json)
+contains the build log, structured tooling and JVM tests, and the APK comparison.
+
+## Final release architecture approval
+
+Fresh read-only architecture reviewer `/root/release_021_gradle_arch` approved
+DexDroid v0.21.0, version code 54, at `2026-12-09T15:10:35Z`. No architecture
+blockers were identified. The published baseline was v0.20.0 at
+`e3abae6d5e38f483dc86ea34c82aac17f2e1c73f`. The reviewer reproduced exact
+pre-attestation tree `df6af60b3ee48176196c2b451afeae30784b978f` and canonical
+digest `22e050e7fe823225c8a778c877bed162a2a23b70fb5eb32b496104204da9db4f` and
+confirmed the staged index matched.
+
+The cumulative review covered shared Layout and Apps, pane visibility,
+ownership, geometry and rollback, Scrolling and pointer state, Android 11 input
+readback, admission and cancellation, Stop and workspace v1/v2. The reviewer
+matched all four archived Split diagram blocks to the frozen source and
+inspected the rendered hidden-pane sequence. The wrapper follow-up preserves the
+Android source, dependencies, manifest, lint and workflows from `4ef9f1f0`.
+The new distribution checksum and existing wrapper JAR match Gradle's published
+checksums.
+
+The reviewer verified both private archives. The fresh Gradle 8.14.8 host build
+passed quality, debug and companion assembly, release Kotlin compilation and
+all 325 JVM tests. The tooling run records one Windows symlink skip. Both APKs
+matched the original build before device-test signing, and all 50 app and 14
+companion entries excluding signatures matched the tested pair. Reused Android
+11 evidence keeps its original APK and suite scope.
+
+The full final-pair sweep, other OEMs and Android versions, Android 16 delayed
+Stop, custom titles, queue saturation and broader latency and accessibility
+remain unverified. The two fresh final approvals, protected PR host check,
+hosted production signing and report/archive binding remain required.
