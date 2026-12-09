@@ -212,12 +212,14 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
 
     @Throws(Exception::class)
     private fun nativeReady() {
+        val native =
+            session!!.split!!.dimensions(0, session!!.appWidth(), session!!.appHeight(), false)!!
         await(
             {
-                (state!!.getInt("width") == box(0).width &&
-                    state!!.getInt("height") == box(0).height &&
-                    state!!.getInt("layoutWidth") == box(0).width &&
-                    state!!.getInt("layoutBottom") == box(0).height)
+                (state!!.getInt("width") == native.width &&
+                    state!!.getInt("height") == native.height &&
+                    state!!.getInt("layoutWidth") == native.width &&
+                    state!!.getInt("layoutBottom") == native.height)
             },
             "native child layout matches resized window",
         )
@@ -463,16 +465,18 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             session!!.appSelectionBox() == null,
             "monitor launcher opens without persistent highlight",
         )
-        val action = launchButton(true, 0)
+        val action = launchButton(true, null)
         buttonContact(action, MotionEvent.ACTION_DOWN)
         checkDestination(
             session!!.split!!.state().paneAtPosition(0),
             "monitor spatial action " + rotation,
         )
-        capture("monitor-destination-r" + rotation, true)
-        capture("monitor-combined-r" + rotation, true)
         buttonContact(action, MotionEvent.ACTION_CANCEL)
         check(session!!.appSelectionBox() == null, "monitor action cancel clears highlight")
+        runner!!.runOnMainSync { action!!.isPressed = true }
+        capture("monitor-destination-r" + rotation, true)
+        capture("monitor-bound-r" + rotation, true)
+        runner!!.runOnMainSync { action!!.isPressed = false }
         runner!!.runOnMainSync({
             session!!.monitorShellView()!!.findViewWithTag<View?>("monitor-up")!!.performClick()
         })
@@ -567,7 +571,7 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             )
         } else
             check(
-                !root.findViewWithTag<View?>("layout-direction")!!.isShown(),
+                root.findViewWithTag<View?>("layout-swap")?.isShown != true,
                 "single view hides split-only settings",
             )
     }
@@ -665,7 +669,7 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
     }
 
     @Throws(Exception::class)
-    private fun launchButton(monitor: Boolean, position: Int): View? {
+    private fun launchButton(monitor: Boolean, position: Int?): View? {
         val owner = session
         var capturedDialog: Dialog? = null
         var root: View? = null
@@ -710,7 +714,10 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                         )
                             throw AssertionError("Captured picker or search replaced")
                         val candidate =
-                            root!!.findViewWithTag<View?>("launch.dev.dexdroid." + position)
+                            root!!.findViewWithTag<View?>(
+                                if (position == null) "app.dev.dexdroid"
+                                else "launch.dev.dexdroid.$position"
+                            )
                         button[0] =
                             if (
                                 (candidate != null &&
@@ -725,7 +732,8 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                 })
                 button!![0] != null
             },
-            "spatial launch button available " + position,
+            if (position == null) "bound picker exposes the whole app row"
+            else "spatial launch button available $position",
         )
         return button!![0]
     }
@@ -791,13 +799,16 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
         buttonContact(right, MotionEvent.ACTION_DOWN)
         await({ session!!.appSelectionBox() != null }, "pressed action displays destination")
         checkDestination(1, "pressed phone right action")
-        capture("phone-combined-launcher", false)
-        capture("monitor-phone-destination", true)
         buttonContact(right, MotionEvent.ACTION_CANCEL)
         await(
             { session!!.appSelectionBox() == null },
             "cancelled action clears destination without launch",
         )
+        // Capture the pressed appearance without pausing a real contact beyond the hold threshold.
+        runner!!.runOnMainSync { right!!.isPressed = true }
+        capture("phone-combined-launcher", false)
+        capture("monitor-phone-destination", true)
+        runner!!.runOnMainSync { right!!.isPressed = false }
         runner!!.runOnMainSync({
             val replacement = session!!.beginAppSelection(0)
             right!!.performClick()
@@ -997,7 +1008,15 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
         pointer(2, end, InputDevice.SOURCE_TOUCHSCREEN, 0f)
         pointer(1, end, InputDevice.SOURCE_TOUCHSCREEN, 0f)
         await(
-            { session!!.monitorShellPage() == "home" && !session!!.monitorShellAnimating() },
+            {
+                var settled = false
+                DeviceTestSupport.onMain(runner) {
+                    val desktop = checkNotNull(session)
+                    settled =
+                        desktop.monitorShellPage() == "home" && !desktop.monitorShellAnimating()
+                }
+                settled
+            },
             "fullscreen bottom edge opens Apps",
         )
     }
@@ -1367,10 +1386,6 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             return phoneDialog()
         }
         openMonitorApps()
-        await(
-            { session!!.monitorShellPage() == "home" && !session!!.monitorShellAnimating() },
-            "bottom gesture opens mode launcher",
-        )
         return null
     }
 
@@ -1816,14 +1831,22 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             { session!!.monitorShellPage() == "home" && !session!!.monitorShellAnimating() },
             "empty pane Apps opens monitor chooser",
         )
+        launchButton(true, null)
         runner!!.runOnMainSync({
             val hint =
                 session!!
                     .monitorShellView()!!
                     .findViewWithTag<android.widget.TextView?>("monitor-app-target")
             check(
-                hint!!.getText()!!.toString().contains("beside an app"),
-                "monitor chooser offers explicit row destinations",
+                hint!!.text.toString().contains("Tap to launch") &&
+                    session!!.monitorShellView()!!.findViewWithTag<View>("launcher-modes") ==
+                        null &&
+                    session!!
+                        .monitorShellView()!!
+                        .findViewWithTag<android.widget.TextView>("monitor-title")
+                        .text
+                        .startsWith("Open in "),
+                "empty-pane monitor picker names its destination and omits global mode controls",
             )
             check(
                 session!!
@@ -1843,6 +1866,8 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             "pane chooser dismisses outside",
         )
         menu("apps")
+        launchButton(false, 0)
+        launchButton(false, 1)
         runner!!.runOnMainSync({
             val hint =
                 phoneDialog()!!
@@ -1850,16 +1875,81 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                     .getDecorView()
                     .findViewWithTag<android.widget.TextView?>("phone-app-target")
             check(
-                hint!!.getText()!!.toString().contains("beside an app"),
+                hint!!.text.toString().contains("Choose a pane"),
                 "phone chooser offers same row destinations",
             )
         })
         capture("phone-pane-apps", false)
         closePhoneMenu()
+
+        menu("layoutSettings")
+        runner!!.runOnMainSync {
+            phoneDialog()!!
+                .window!!
+                .decorView
+                .findViewWithTag<View>("layout-target-1")
+                .performClick()
+        }
+        val row = launchButton(false, null)
+        runner!!.runOnMainSync {
+            val root = phoneDialog()!!.window!!.decorView
+            check(
+                root.findViewWithTag<View>("launcher-modes") == null &&
+                    root
+                        .findViewWithTag<android.widget.TextView>("phone-menu-title")
+                        .text
+                        .startsWith("Open in "),
+                "phone Layout picker names its bound destination and has no mode selector",
+            )
+            check(
+                row!!.performLongClick(),
+                "bound phone row can open a one-time orientation chooser",
+            )
+        }
+        await(
+            {
+                phoneDialog()
+                    ?.window
+                    ?.decorView
+                    ?.findViewWithTag<View>("phone-menu-app-rotation") != null
+            },
+            "bound phone row opens the orientation chooser",
+        )
+        runner!!.runOnMainSync {
+            phoneDialog()!!.window!!.decorView.findViewWithTag<View>("phone-menu-up").performClick()
+        }
+        await(
+            {
+                var shown = false
+                runner!!.runOnMainSync {
+                    val dialog = phoneDialog()
+                    val search =
+                        dialog?.window?.decorView?.findViewWithTag<View>("phone-app-search")
+                    shown = dialog?.isShowing == true && search?.isShown == true
+                }
+                shown
+            },
+            "Up returns to the same bound phone picker",
+        )
+        runner!!.runOnMainSync {
+            val root = phoneDialog()!!.window!!.decorView
+            check(
+                root.findViewWithTag<android.widget.EditText>("phone-app-search").text.toString() ==
+                    "DexDroid input test" && root.findViewWithTag<View>("launcher-modes") == null,
+                "return from orientation retains the bound picker and query",
+            )
+        }
+        capture("phone-bound-apps", false)
+        closePhoneMenu()
     }
 
     @Throws(Exception::class)
-    private fun multi(action: Int, ids: IntArray?, logical: Array<FloatArray?>?) {
+    private fun multi(
+        action: Int,
+        ids: IntArray?,
+        logical: Array<FloatArray?>?,
+        pad: View? = null,
+    ) {
         val now = SystemClock.uptimeMillis()
         if (action == 0) down = now
         val props = arrayOfNulls<MotionEvent.PointerProperties?>(ids!!.size)
@@ -1869,7 +1959,8 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             props[i]!!.id = ids!![i]
             props[i]!!.toolType = MotionEvent.TOOL_TYPE_FINGER
             coords[i] = MotionEvent.PointerCoords()
-            val p = physical(logical!![i]!![0], logical!![i]!![1])
+            val point = logical!![i]!!
+            val p = if (pad == null) physical(point[0], point[1]) else point
             coords[i]!!.x = p[0]
             coords[i]!!.y = p[1]
             coords[i]!!.pressure = 1f
@@ -1892,10 +1983,15 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                 0,
             )
         try {
-            check(
-                DeviceTestSupport.injectOnDisplay(event, session!!.external!!.getDisplayId()),
-                "multi-contact host injection " + action,
-            )
+            if (pad == null) {
+                check(
+                    DeviceTestSupport.injectOnDisplay(event, session!!.external!!.getDisplayId()),
+                    "multi-contact host injection " + action,
+                )
+            } else
+                runner!!.runOnMainSync {
+                    check(pad.dispatchTouchEvent(event), "phone touchpad scroll event $action")
+                }
         } finally {
             event!!.recycle()
         }
@@ -1974,13 +2070,17 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             session!!.saveAppSettings()
         })
         check(
-            (session!!.prefs!!.getInt("app.dev.dexdroid", -1) == 2 &&
+            (!session!!.prefs!!.contains("app.dev.dexdroid") &&
+                session!!.prefs!!.contains("appOrientation.dev.dexdroid") &&
+                session!!.prefs!!.getInt("appOrientation.dev.dexdroid", Int.MIN_VALUE) ==
+                    AppOrientation.FOLLOW.code &&
                 session!!.prefs!!.getInt("app.dev.dexdroid.test", -1) == 3),
-            "split Save retains both single-view orientations",
+            "split Save stores selected pane orientation and preserves the other app profile",
         )
         runner!!.runOnMainSync(Runnable(session!!::resetAppSettings))
         check(
             (!session!!.prefs!!.contains("app.dev.dexdroid") &&
+                !session!!.prefs!!.contains("appOrientation.dev.dexdroid") &&
                 session!!.prefs!!.getInt("app.dev.dexdroid.test", -1) == 3),
             "reset changes only selected app preferences",
         )
@@ -2595,6 +2695,793 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
     }
 
     @Throws(Exception::class)
+    private fun clickPhoneMenu(tag: String) {
+        val clicked = booleanArrayOf(false)
+        await(
+            {
+                if (clicked[0]) return@await true
+                runner!!.runOnMainSync {
+                    val view = phoneDialog()?.window?.decorView?.findViewWithTag<View>(tag)
+                    if (view?.isShown == true && view.isEnabled && view.isClickable) {
+                        view.performClick()
+                        clicked[0] = true
+                    }
+                }
+                clicked[0]
+            },
+            "phone menu action " + tag,
+        )
+    }
+
+    private fun offlineAppProfile() {
+        val current = session!!
+        val before = current.activePackage
+        menu("appSettings")
+        clickPhoneMenu("phone-app-profile-picker")
+        runner!!.runOnMainSync {
+            phoneDialog()!!
+                .window!!
+                .decorView
+                .findViewWithTag<android.widget.EditText>("phone-app-profile-search")
+                .setText("DexDroid input test")
+        }
+        val found = booleanArrayOf(false)
+        await(
+            {
+                runner!!.runOnMainSync {
+                    val list =
+                        phoneDialog()
+                            ?.window
+                            ?.decorView
+                            ?.findViewWithTag<android.widget.ListView>("phone-app-profile-list")
+                    val row = list?.findViewWithTag<View>("phone-profile-app.dev.dexdroid")
+                    if (list != null && row != null) found[0] = list.performItemClick(row, 0, 0L)
+                }
+                found[0]
+            },
+            "installed app available in settings even before launch",
+        )
+        capture("phone-named-app-profile", false)
+        clickPhoneMenu("phone-profile-orientation.1")
+        clickPhoneMenu("phone-profile-scroll-swipe")
+        clickPhoneMenu("phone-profile-save")
+        check(
+            current.activePackage == before,
+            "saving a named app profile leaves the current app alone",
+        )
+        check(
+            current.appProfile("dev.dexdroid").orientation == AppOrientation.PORTRAIT &&
+                current.appProfile("dev.dexdroid").swipe,
+            "offline orientation and swipe saved for the chosen package",
+        )
+        runner!!.runOnMainSync { current.resetAppProfile("dev.dexdroid") }
+        closePhoneMenu()
+    }
+
+    private fun paneOrientationWorkflow(fixture: ComponentName) {
+        val current = session!!
+        val workspace = current.split!!
+        val monitorRotation = current.rotation
+        val other = workspace.displayId(1)
+        val otherComponent = ComponentName(current, InputTestActivity::class.java)
+        val otherTask = DeviceTestSupport.nativeInputTask(runner, other, otherComponent)
+        val otherSize = box(1)
+        check(otherTask >= 0, "other pane has a native task")
+        runner!!.runOnMainSync { workspace.select(1) }
+        menu("rotation")
+        clickPhoneMenu("phone-pane-rotate-0")
+        capture("phone-split-pane-orientation", false)
+        clickPhoneMenu("phone-pane-orientation.2")
+        closePhoneMenu()
+        await(
+            {
+                !workspace.paneChanging() &&
+                    workspace.state().orientation(0) == AppOrientation.LANDSCAPE_FLIPPED
+            },
+            "selected app alone commits flipped landscape",
+        )
+        check(
+            current.rotation == monitorRotation && workspace.selected() == 1,
+            "pane rotation preserves monitor rotation and other pane focus",
+        )
+        check(
+            workspace.displayId(1) == other &&
+                DeviceTestSupport.nativeInputTask(runner, other, otherComponent) == otherTask &&
+                box(1).width == otherSize.width &&
+                box(1).height == otherSize.height,
+            "other pane keeps its task, display and bounds",
+        )
+        inputTap()
+        nativeReady()
+        val fitted = workspace.dimensions(0, current.appWidth(), current.appHeight(), false)!!
+        check(
+            fitted.width > fitted.height && fitted.height < box(0).height,
+            "rotated app renders into a fitted landscape buffer",
+        )
+        val clicks = state!!.getInt("clicks")
+        val p =
+            physical(
+                fitted.x + fitted.width - state!!.getFloat("buttonX"),
+                fitted.y + fitted.height - state!!.getFloat("buttonY"),
+            )
+        tap(p, InputDevice.SOURCE_TOUCHSCREEN)
+        await(
+            { state!!.getInt("clicks") == clicks + 1 },
+            "asymmetric target receives flipped monitor touch",
+        )
+        tap(physical(fitted.x + 10f, box(0).y + 12f), InputDevice.SOURCE_TOUCHSCREEN)
+        check(state!!.getInt("clicks") == clicks + 1, "fitted bars do not pass taps to the app")
+        capture("monitor-split-flipped-app", true)
+
+        openModeLauncher(false)
+        val phoneTarget = launchButton(false, 1)
+        buttonContact(phoneTarget, MotionEvent.ACTION_DOWN)
+        await(
+            {
+                phoneDialog()
+                    ?.window
+                    ?.decorView
+                    ?.findViewWithTag<View>("phone-menu-app-rotation") != null &&
+                    session!!.appSelectionBox() != null
+            },
+            "phone long press opens the one-time chooser and highlights its captured pane",
+        )
+        buttonContact(phoneTarget, MotionEvent.ACTION_UP)
+        clickPhoneMenu("phone-menu-up")
+        val query = arrayOf("")
+        runner!!.runOnMainSync {
+            query[0] =
+                phoneDialog()!!
+                    .window!!
+                    .decorView
+                    .findViewWithTag<android.widget.EditText>("phone-app-search")
+                    .text
+                    .toString()
+        }
+        check(
+            query[0] == "DexDroid input test" &&
+                workspace.state().orientation(1) == AppOrientation.FOLLOW,
+            "phone Up preserves search and does not resize destination",
+        )
+        closePhoneMenu()
+
+        openModeLauncher(true)
+        val monitorTarget = launchButton(true, 1)
+        runner!!.runOnMainSync {
+            check(
+                monitorTarget!!.performLongClick(),
+                "monitor destination supports a one-time hold",
+            )
+        }
+        await(
+            { current.monitorShellPage() == "app-rotation" && !current.monitorShellAnimating() },
+            "monitor one-time chooser is shown",
+        )
+        capture("monitor-split-launch-orientation", true)
+        controllerMenuTap("monitor-once.0", "closed")
+        await(
+            {
+                !current.busy &&
+                    !workspace.paneChanging() &&
+                    workspace.state().orientation(1) == AppOrientation.LANDSCAPE
+            },
+            "one-time launch uses the monitor destination orientation",
+        )
+        check(
+            current.appProfile("dev.dexdroid").orientation == null,
+            "one-time choice leaves saved profile alone",
+        )
+        closeOrientedPaneWithEarlyObservation(current, workspace, otherComponent)
+        runner!!.runOnMainSync {
+            val profile =
+                current
+                    .monitorProfiles()
+                    .create(
+                        "Split resize acceptance " + SystemClock.uptimeMillis(),
+                        MonitorProfiles.Configuration(
+                            current.baseW,
+                            current.baseH,
+                            current.dpi,
+                            current.rotation,
+                        ),
+                        null,
+                    )
+            try {
+                check(
+                    workspace.rotateApp(1, otherComponent, AppOrientation.FOLLOW) &&
+                        workspace.paneChanging(),
+                    "restore other pane layout with an active pane resize",
+                )
+                current.preview(current.baseW, current.baseH, current.dpi)
+                check(
+                    !current.awaitingConfirmation(),
+                    "output preview cannot enter confirmation during pane resize",
+                )
+                current.applyMonitorProfile(profile.id)
+                check(
+                    !current.awaitingConfirmation(),
+                    "named profile cannot enter confirmation during pane resize",
+                )
+            } finally {
+                current.monitorProfiles().delete(profile.id)
+            }
+        }
+        await({ !workspace.paneChanging() }, "other pane follows layout")
+        inputTap()
+        runner!!.runOnMainSync { workspace.select(0) }
+        launch(fixture)
+        paneOrientationRejectsPreviousOwner(workspace, fixture)
+        scrollEditorRejectsChangedPane(current, workspace)
+        splitPhoneSwipeUsesSelectedProfile(current, workspace, fixture.packageName)
+        runner!!.runOnMainSync { workspace.select(1) }
+    }
+
+    private fun scrollEditorRejectsChangedPane(current: SessionService, workspace: SplitWorkspace) {
+        runner!!.runOnMainSync {
+            workspace.select(0)
+            val target = checkNotNull(current.scrollEditorTarget())
+            val initial = current.appProfile(target.pkg)
+            val holder = android.widget.LinearLayout(phone!!)
+            val editor =
+                AppScrollPanel(
+                    current,
+                    ControllerStyle(phone),
+                    holder,
+                    "split-check",
+                    target,
+                    target.pkg,
+                )
+            val oldMode =
+                holder.findViewWithTag<View>(
+                    if (initial.swipe) "split-check-wheel" else "split-check-swipe"
+                )
+            check(oldMode.isEnabled, "scroll editor initially owns the selected app")
+            workspace.select(1)
+            val other = checkNotNull(current.scrollEditorTarget())
+            val neighbor = current.appProfile(other.pkg)
+            check(target.pkg != other.pkg, "scroll editor test uses different app profiles")
+            val changedSpeed = if (initial.speed == .2f) .5f else .2f
+            current.editScrollMode(target, !initial.swipe)
+            current.editScrollSpeed(target, changedSpeed)
+            editor.refresh()
+            val status =
+                holder.findViewWithTag<android.widget.TextView>("split-check-scroll-target")
+            check(
+                !oldMode.isEnabled && status.text.contains("Reopen Scrolling"),
+                "stale scrolling controls are disabled after focus changes",
+            )
+            check(
+                current.appProfile(target.pkg) == initial &&
+                    current.appProfile(other.pkg) == neighbor,
+                "stale scrolling cannot write either app profile",
+            )
+            workspace.select(0)
+            val returnedTarget = checkNotNull(current.scrollEditorTarget())
+            check(
+                returnedTarget.pkg == target.pkg && returnedTarget.owner == target.owner,
+                "same app still owns the original pane after selection returns",
+            )
+            current.editScrollMode(target, !initial.swipe)
+            current.editScrollSpeed(target, changedSpeed)
+            editor.refresh()
+            check(
+                !oldMode.isEnabled &&
+                    status.text.contains("Reopen Scrolling") &&
+                    current.appProfile(target.pkg) == initial &&
+                    current.appProfile(other.pkg) == neighbor,
+                "returning to the original pane keeps the old scrolling editor retired",
+            )
+            val reopened = android.widget.LinearLayout(phone!!)
+            AppScrollPanel(
+                current,
+                ControllerStyle(phone),
+                reopened,
+                "reopened",
+                returnedTarget,
+                target.pkg,
+            )
+            val mode =
+                reopened.findViewWithTag<View>(
+                    if (initial.swipe) "reopened-wheel" else "reopened-swipe"
+                )
+            val speed =
+                reopened.findViewWithTag<View>(
+                    if (changedSpeed == .2f) "reopened-speed-0" else "reopened-speed-1"
+                )
+            try {
+                check(
+                    mode.isEnabled && speed.isEnabled,
+                    "reopening scrolling enables the current owner",
+                )
+                mode.performClick()
+                speed.performClick()
+                val changed = current.appProfile(target.pkg)
+                check(
+                    changed.swipe != initial.swipe &&
+                        changed.speed == changedSpeed &&
+                        current.appProfile(other.pkg) == neighbor,
+                    "reopened scrolling changes only the selected app profile",
+                )
+            } finally {
+                current.editScrollMode(returnedTarget, initial.swipe)
+                current.editScrollSpeed(returnedTarget, initial.speed)
+            }
+        }
+    }
+
+    private fun splitPhoneSwipeUsesSelectedProfile(
+        current: SessionService,
+        workspace: SplitWorkspace,
+        neighborPackage: String,
+    ) {
+        showController()
+        val pad = checkNotNull(phone!!.window.decorView.findViewWithTag<View>("touchpad"))
+        val selectedPackage = "dev.dexdroid"
+        val prefs = checkNotNull(current.prefs)
+        val touchedKeys =
+            listOf(
+                "swipeScroll.$selectedPackage",
+                "scrollSpeed.$selectedPackage",
+                "swipeScroll.$neighborPackage",
+                "scrollSpeed.$neighborPackage",
+                "reverseScroll",
+            )
+        val original = prefs.all.filterKeys(touchedKeys::contains)
+        val lastUp = InputTestActivity.lastUpDownTime
+        val neighborMoves = state!!.getInt("moves")
+        val divider = workspace.state().ratio
+        val selectedHeight =
+            workspace.dimensions(1, current.appWidth(), current.appHeight(), false)!!.height
+        try {
+            runner!!.runOnMainSync {
+                prefs
+                    .edit()
+                    .putBoolean("swipeScroll.$selectedPackage", true)
+                    .putFloat("scrollSpeed.$selectedPackage", .2f)
+                    .putBoolean("swipeScroll.$neighborPackage", false)
+                    .putFloat("scrollSpeed.$neighborPackage", 1f)
+                    .putBoolean("reverseScroll", false)
+                    .apply()
+                workspace.select(1)
+                val neighbor = box(0)
+                current.cx = neighbor.x + neighbor.width / 2f
+                current.cy = neighbor.y + neighbor.height / 2f
+                check(
+                    current.activePackage == selectedPackage &&
+                        neighbor.contains(current.cx, current.cy),
+                    "Swipe 20 percent is selected while the pointer rests over the other app",
+                )
+            }
+            fun event(action: Int, y: Float, count: Int) {
+                val points =
+                    Array<FloatArray?>(count) { index -> floatArrayOf(300f + index * 200f, y) }
+                multi(action, IntArray(count) { it }, points, pad)
+            }
+            fun beginScroll() {
+                event(MotionEvent.ACTION_DOWN, 300f, 1)
+                event(MotionEvent.ACTION_POINTER_DOWN or (1 shl 8), 300f, 2)
+                Thread.sleep(25)
+                event(MotionEvent.ACTION_MOVE, 360f, 2)
+            }
+
+            fun endScroll(y: Float) {
+                event(MotionEvent.ACTION_POINTER_UP or (1 shl 8), y, 2)
+                event(MotionEvent.ACTION_UP, y, 1)
+            }
+
+            beginScroll()
+            endScroll(360f)
+            await(
+                { InputTestActivity.lastUpDownTime != lastUp },
+                "selected pane receives the complete phone swipe",
+            )
+            val expectedY = selectedHeight / 2f + 60f * 2f * .2f
+            check(
+                kotlin.math.abs(InputTestActivity.lastUpY - expectedY) < 2f &&
+                    workspace.selected() == 1 &&
+                    state!!.getInt("moves") == neighborMoves &&
+                    workspace.state().ratio == divider,
+                "selected pane keeps its own swipe speed and the neighboring pane receives no swipe",
+            )
+
+            val touchEvents = InputTestActivity.touchEvents
+            val cancels = InputTestActivity.cancelEvents
+            val neighborWheels = state!!.getInt("appWheelEvents")
+            beginScroll()
+            await(
+                { InputTestActivity.touchEvents > touchEvents },
+                "selected app holds a native scroll contact",
+            )
+            runner!!.runOnMainSync { workspace.select(0) }
+            event(MotionEvent.ACTION_MOVE, 420f, 2)
+            endScroll(420f)
+            await(
+                { InputTestActivity.cancelEvents == cancels + 1 },
+                "selection change cancels the original phone scroll contact",
+            )
+
+            val wheelApp = checkNotNull(workspace.componentAt(0))
+            runner!!.runOnMainSync {
+                check(
+                    workspace.rotateApp(0, wheelApp, AppOrientation.LANDSCAPE_FLIPPED),
+                    "prepare an independently rotated Wheel app",
+                )
+                val other = box(1)
+                current.cx = other.x + other.width / 2f
+                current.cy = other.y + other.height / 2f
+            }
+            await({ !workspace.paneChanging() }, "rotated Wheel pane finishes resizing")
+            nativeReady()
+            beginScroll()
+            await(
+                { state!!.getInt("appWheelEvents") == neighborWheels + 1 },
+                "only the fresh gesture reaches the newly selected Wheel profile",
+            )
+            check(
+                kotlin.math.abs(state!!.getFloat("appWheelV") + 60f / 35f) < .01f &&
+                    kotlin.math.abs(state!!.getFloat("appWheelX") - state!!.getInt("width") / 2f) <
+                        2f &&
+                    kotlin.math.abs(state!!.getFloat("appWheelY") - state!!.getInt("height") / 2f) <
+                        2f,
+                "rotated selected Wheel uses its own speed with the pointer over the neighbor",
+            )
+
+            runner!!.runOnMainSync {
+                workspace.select(1)
+                workspace.select(0)
+            }
+            event(MotionEvent.ACTION_MOVE, 420f, 2)
+            endScroll(420f)
+            workspace.fence()
+            runner!!.uiAutomation.waitForIdle(250, 5000)
+            check(
+                state!!.getInt("appWheelEvents") == neighborWheels + 1,
+                "switching away and back cannot revive a held Wheel gesture",
+            )
+
+            runner!!.runOnMainSync {
+                val slot = box(0)
+                val content =
+                    workspace.dimensions(0, current.appWidth(), current.appHeight(), false)!!
+                check(
+                    content.y > slot.y,
+                    "rotated Wheel fixture has top bars within its selected pane",
+                )
+                current.cx = slot.x + slot.width - 1f
+                current.cy = slot.y + 1f
+            }
+            beginScroll()
+            endScroll(360f)
+            workspace.fence()
+            runner!!.uiAutomation.waitForIdle(250, 5000)
+            check(
+                state!!.getInt("appWheelEvents") == neighborWheels + 1,
+                "selected pane fitted bar rejects Wheel even inside the divider grab band",
+            )
+            runner!!.runOnMainSync {
+                check(
+                    workspace.rotateApp(0, wheelApp, AppOrientation.FOLLOW),
+                    "restore the Wheel fixture to its pane layout",
+                )
+            }
+            await({ !workspace.paneChanging() }, "Wheel test restores native Follow pane")
+        } finally {
+            runner!!.runOnMainSync {
+                prefs
+                    .edit()
+                    .also { edit ->
+                        touchedKeys.forEach { key ->
+                            when (val value = original[key]) {
+                                is Boolean -> edit.putBoolean(key, value)
+                                is Float -> edit.putFloat(key, value)
+                                else -> edit.remove(key)
+                            }
+                        }
+                    }
+                    .apply()
+            }
+        }
+    }
+
+    private fun paneOrientationRejectsPreviousOwner(
+        workspace: SplitWorkspace,
+        fixture: ComponentName,
+    ) {
+        val alternate = ComponentName(fixture.packageName, SplitProbeFixture.Right::class.java.name)
+        val display = workspace.displayId(0)
+        val task = DeviceTestSupport.nativeInputTask(runner, display, fixture)
+        check(task >= 0, "the original native task is present before testing stale pane work")
+
+        fun settled(orientation: AppOrientation, label: String) {
+            await(
+                {
+                    var result = false
+                    DeviceTestSupport.onMain(runner) {
+                        result =
+                            !workspace.paneChanging() &&
+                                workspace.componentAt(0) == fixture &&
+                                workspace.state().orientation(0) == orientation
+                    }
+                    result
+                },
+                label,
+            )
+        }
+
+        runner!!.runOnMainSync {
+            check(
+                workspace.rotateApp(0, fixture, AppOrientation.LANDSCAPE) &&
+                    workspace.paneChanging(),
+                "rotation is pending before same-package and unavailable observations",
+            )
+            workspace.occupancy(0, true, alternate.flattenToString(), "")
+            workspace.occupancy(0, false, "Acceptance observation unavailable")
+            workspace.occupancy(0, true, fixture.flattenToString(), "")
+        }
+        settled(
+            AppOrientation.LANDSCAPE,
+            "child and unavailable observations preserve the rotation owner",
+        )
+
+        runner!!.runOnMainSync {
+            val chooser = checkNotNull(session).paneApps().single { it.pane == 0 }
+            check(
+                workspace.rotateApp(0, fixture, AppOrientation.PORTRAIT_FLIPPED) &&
+                    workspace.paneChanging(),
+                "rotation is pending before confirmed departure and return",
+            )
+            // Deliver authoritative observations while the native resize is blocked from committing
+            // on main.
+            workspace.occupancy(0, false, "")
+            workspace.occupancy(0, true, fixture.flattenToString(), "")
+            check(
+                !chooser.current(),
+                "an earlier rotation chooser cannot act on the returning package",
+            )
+        }
+        settled(AppOrientation.FOLLOW, "returning package cannot receive a retired rotation")
+
+        var rejectedLaunch: String? = null
+        runner!!.runOnMainSync {
+            workspace.launch(
+                alternate,
+                AppOrientation.LANDSCAPE_FLIPPED.code,
+                0,
+                completed = { rejectedLaunch = it },
+            )
+            check(
+                workspace.paneChanging(),
+                "launch is preparing its native size before confirmed departure",
+            )
+            workspace.occupancy(0, false, "")
+            workspace.occupancy(0, true, fixture.flattenToString(), "")
+        }
+        settled(
+            AppOrientation.FOLLOW,
+            "returning package cannot receive a retired launch orientation",
+        )
+        runner!!.runOnMainSync {
+            check(
+                rejectedLaunch == "The app orientation could not be applied.",
+                "retired launch preparation reports rejection before launching the replacement",
+            )
+        }
+        ready("rejected owner work leaves both native panes usable")
+        check(
+            workspace.displayId(0) == display &&
+                DeviceTestSupport.nativeInputTask(runner, display, fixture) == task,
+            "retired pane work leaves the original native task and display in place",
+        )
+
+        val controller = checkNotNull(session)
+        val bridgeField =
+            SessionService::class.java.getDeclaredField("bridge").apply { isAccessible = true }
+        val bridge = checkNotNull(controller.primaryBridge())
+        val nativeStarts = java.util.concurrent.atomic.AtomicInteger()
+        val spy =
+            object : IDeskService by bridge {
+                override fun launch(id: Int, component: String?): String? {
+                    if (id == display && component == alternate.flattenToString())
+                        nativeStarts.incrementAndGet()
+                    return bridge.launch(id, component)
+                }
+            }
+        val beforeSubmit = CountDownLatch(1)
+        val resumeSubmit = CountDownLatch(1)
+        val completions = mutableListOf<String?>()
+        val neighbor = workspace.displayId(1)
+        val neighborComponent = checkNotNull(workspace.componentAt(1))
+        val neighborTask = DeviceTestSupport.nativeInputTask(runner, neighbor, neighborComponent)
+        var neighborOrientation = AppOrientation.FOLLOW
+        try {
+            runner!!.runOnMainSync {
+                neighborOrientation = workspace.state().orientation(1)
+                bridgeField.set(controller, spy)
+                workspace.launch(
+                    alternate,
+                    AppOrientation.LANDSCAPE_FLIPPED.code,
+                    0,
+                    completed = { completions += it },
+                    allowed = {
+                        if (Looper.myLooper() != Looper.getMainLooper()) {
+                            beforeSubmit.countDown()
+                            if (!resumeSubmit.await(5, TimeUnit.SECONDS))
+                                error("Late ownership gate timed out")
+                        }
+                        true
+                    },
+                )
+            }
+            check(
+                beforeSubmit.await(5, TimeUnit.SECONDS),
+                "prepared launch reached its worker dispatch gate",
+            )
+            runner!!.runOnMainSync {
+                check(
+                    controller.busy &&
+                        !workspace.paneChanging() &&
+                        workspace.state().orientation(0) == AppOrientation.LANDSCAPE_FLIPPED,
+                    "prepared orientation committed before the old pane owner departed",
+                )
+                workspace.occupancy(0, false, "")
+                workspace.occupancy(0, true, fixture.flattenToString(), "")
+            }
+            resumeSubmit.countDown()
+            settled(
+                AppOrientation.FOLLOW,
+                "late departure recovers the returned app to Follow pane",
+            )
+            ready("late retired launch leaves both pane input routes usable")
+            runner!!.runOnMainSync {
+                check(
+                    completions == listOf("The destination changed. Try opening the app again."),
+                    "a late retired launch reports destination change once",
+                )
+                check(
+                    workspace.displayId(1) == neighbor &&
+                        workspace.state().orientation(1) == neighborOrientation,
+                    "late rejection preserves the other pane display and orientation",
+                )
+            }
+            check(
+                nativeStarts.get() == 0 &&
+                    DeviceTestSupport.nativeInputTask(runner, display, fixture) == task,
+                "late owner departure issues no native launch and preserves the original task",
+            )
+            check(
+                neighborTask >= 0 &&
+                    DeviceTestSupport.nativeInputTask(runner, neighbor, neighborComponent) ==
+                        neighborTask,
+                "late rejection preserves the other pane's native task",
+            )
+
+            runner!!.runOnMainSync {
+                completions.clear()
+                workspace.select(1)
+                workspace.maximize()
+            }
+            ready("neighbor fullscreen hides the original launch destination")
+            runner!!.runOnMainSync {
+                check(workspace.state().maximized == 1, "the destination starts hidden")
+                workspace.launch(
+                    alternate,
+                    AppOrientation.LANDSCAPE_FLIPPED.code,
+                    0,
+                    completed = { completions += it },
+                )
+                check(
+                    controller.busy &&
+                        workspace.state().maximized == 0 &&
+                        !workspace.paneChanging(),
+                    "hidden reveal is pending before any app orientation preparation",
+                )
+                // The reveal callback cannot run on main until both observations are delivered.
+                workspace.occupancy(0, false, "")
+                workspace.occupancy(0, true, fixture.flattenToString(), "")
+            }
+            await(
+                {
+                    var complete = false
+                    DeviceTestSupport.onMain(runner) {
+                        complete =
+                            !controller.busy &&
+                                !workspace.paneChanging() &&
+                                completions.isNotEmpty()
+                    }
+                    complete
+                },
+                "retired hidden launch settles after the reveal",
+            )
+            ready("revealed original app retains native Follow pane bounds")
+            runner!!.runOnMainSync {
+                check(
+                    completions == listOf("The destination changed. Try opening the app again.") &&
+                        workspace.state().maximized == 0 &&
+                        workspace.state().orientation(0) == AppOrientation.FOLLOW,
+                    "owner departure during reveal reports once and keeps valid fullscreen geometry",
+                )
+                workspace.maximize()
+            }
+            ready("restore both panes after retired hidden launch")
+            check(
+                nativeStarts.get() == 0 &&
+                    workspace.displayId(0) == display &&
+                    DeviceTestSupport.nativeInputTask(runner, display, fixture) == task &&
+                    workspace.displayId(1) == neighbor &&
+                    DeviceTestSupport.nativeInputTask(runner, neighbor, neighborComponent) ==
+                        neighborTask &&
+                    workspace.state().orientation(1) == neighborOrientation,
+                "hidden reveal owner departure issues no native launch and preserves both tasks",
+            )
+        } finally {
+            resumeSubmit.countDown()
+            runner!!.runOnMainSync { bridgeField.set(controller, bridge) }
+        }
+    }
+
+    private fun closeOrientedPaneWithEarlyObservation(
+        current: SessionService,
+        workspace: SplitWorkspace,
+        neighbor: ComponentName,
+    ) {
+        val firstDisplay = workspace.displayId(0)
+        val secondDisplay = workspace.displayId(1)
+        val neighborTask = DeviceTestSupport.nativeInputTask(runner, secondDisplay, neighbor)
+        val neighborBounds =
+            workspace.dimensions(1, current.appWidth(), current.appHeight(), false)!!
+        runner!!.runOnMainSync {
+            check(
+                workspace.componentAt(0) != null &&
+                    neighborTask >= 0 &&
+                    workspace.state().orientation(0) == AppOrientation.LANDSCAPE_FLIPPED &&
+                    workspace.state().orientation(1) == AppOrientation.LANDSCAPE,
+                "both panes have different temporary orientations before Close",
+            )
+            workspace.select(0)
+            workspace.closeApp()
+            check(current.busy, "native Close is in flight before task departure is observed")
+            // Deliver the observer result before the posted worker completion can run on main.
+            workspace.occupancy(0, false, "")
+            check(
+                workspace.componentAt(0) == null &&
+                    workspace.state().orientation(0) == AppOrientation.LANDSCAPE_FLIPPED,
+                "early departure clears occupancy and waits for native Close to finish resizing",
+            )
+        }
+        await(
+            {
+                var reset = false
+                DeviceTestSupport.onMain(runner) {
+                    reset =
+                        !current.busy &&
+                            !workspace.paneChanging() &&
+                            workspace.componentAt(0) == null &&
+                            workspace.state().orientation(0) == AppOrientation.FOLLOW
+                }
+                reset
+            },
+            "Close reclaims the layout after duplicate empty occupancy",
+        )
+        ready("confirmed departure restores native Follow pane bounds")
+        val unchanged = workspace.dimensions(1, current.appWidth(), current.appHeight(), false)!!
+        check(
+            workspace.displayId(0) == firstDisplay &&
+                workspace.displayId(1) == secondDisplay &&
+                workspace.state().orientation(1) == AppOrientation.LANDSCAPE &&
+                unchanged.width == neighborBounds.width &&
+                unchanged.height == neighborBounds.height &&
+                DeviceTestSupport.nativeInputTask(runner, secondDisplay, neighbor) == neighborTask,
+            "deferred reset leaves the neighboring app, task, orientation and displays intact",
+        )
+        runner!!.runOnMainSync {
+            check(
+                current.monitorInputView()?.findViewWithTag<View>("split-idle-apps-0")?.isShown ==
+                    true,
+                "reset pane restores its own Apps action",
+            )
+        }
+    }
+
     private fun navigationKeepsPhoneForeground(original: ComponentName?) {
         val navigation =
             ComponentName("dev.dexdroid.test", "dev.dexdroid.fixture.NavigationFixtureActivity")
@@ -2988,10 +3875,15 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
         check(child!!.getInt("count") >= handoffOpens, "phone handoff preserves application state")
         await(
             {
-                session!!
-                    .monitorInputView()!!
-                    .findViewWithTag<View?>("split-idle-apps-0")!!
-                    .isShown()
+                var idleShown = false
+                DeviceTestSupport.onMain(runner) {
+                    idleShown =
+                        session
+                            ?.monitorInputView()
+                            ?.findViewWithTag<View>("split-idle-apps-0")
+                            ?.isShown == true
+                }
+                idleShown
             },
             "departed app pixels clear only its own pane",
         )
@@ -3304,6 +4196,7 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             ready("initial landscape ready")
             val fixture =
                 ComponentName("dev.dexdroid.test", "dev.dexdroid.fixture.SplitProbeFixture\$Left")
+            if (!navigationOnly) offlineAppProfile()
             launch(ComponentName(context!!, InputTestActivity::class.java!!))
             launch(fixture)
             await({ state != null }, "cross-UID native fixture reports")
@@ -3351,7 +4244,7 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                 phoneDialog()!!
                     .getWindow()!!
                     .getDecorView()
-                    .findViewWithTag<View?>("layout-toggle")!!
+                    .findViewWithTag<View?>("layout-mode-1")!!
                     .performClick()
             })
             closePhoneMenu()
@@ -3380,6 +4273,7 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             launchSecondFromLayout()
             navigationKeepsPhoneForeground(fixture)
             await({ state!!.getInt("width") == box(0).width }, "first app resized into pane")
+            paneOrientationWorkflow(fixture)
             capture("monitor-two-apps-r0", true)
             menu("layoutSettings")
             capture("phone-layout-on", false)
@@ -3388,11 +4282,15 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                 val r = rotation
                 runner!!.runOnMainSync({
                     session!!.rotate(r, false)
+                    val split =
+                        checkNotNull(session!!.split) {
+                            "Current workspace disappeared before relayout at rotation $r"
+                        }
                     // A task/status update can arrive before the remote resize completes.
-                    session!!.split!!.layoutViews()
+                    split.layoutViews()
                     val w = if (r % 2 == 0) session!!.baseW else session!!.baseH
                     val h = if (r % 2 == 0) session!!.baseH else session!!.baseW
-                    val expected = session!!.split!!.dimensions(1, w, h, false)
+                    val expected = split.dimensions(1, w, h, false)
                     val texture =
                         session!!.monitorInputView()!!.findViewWithTag<View?>("split-texture-1")
                     check(

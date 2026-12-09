@@ -16,8 +16,9 @@ Passive report text reserves an 8dp end inset so native scrollbars do not cover
 glyphs; action targets keep their existing width and alignment.
 
 Settings → Workspace shortcut sits beside App settings on both surfaces. Its
-shared scroll body has current summary, Save/Update, saved summary, Add to phone
-Home screen, Clear, replacement/content warning and live operation feedback.
+shared scroll body has current summary, Save/Update, saved summary, Restore
+workspace, Add to phone Home screen, Clear and live operation feedback. The
+Restore row explains the replacement beside the action.
 Actions are stacked; values wrap and update without rebuilding the page or
 resetting scroll/focus. Save is disabled for empty/unstable/unknown occupancy and
 transitions. Pin requires a saved snapshot and reports requested versus confirmed
@@ -63,10 +64,11 @@ pointer activity restores full opacity synchronously without consuming the first
 tap. Raw stationary pad contacts and relayed/controller holds protect visibility
 until final release/cancel; intermediate finger lifts do not end the raw hold.
 Monitor touch hides it immediately. Keys, status/video redraws do not reveal it
-or extend inactivity. This is automatic without another control or touchpad
-footprint; Android's native hardware cursor is platform-owned. Service teardown
-and replacement invalidate old timer/fade owners. Existing pointer appearance
-and coordinate/input routing remain unchanged.
+or extend inactivity. Android's native hardware cursor is platform-owned.
+The custom arrow uses black fill, a white outline and a tip aligned to the hit
+point. It follows the viewed desktop's orientation. Settings → Input → Pointer
+size shows a preview and the shared Small, Default and Large choices. Size changes
+apply immediately and preserve the existing idle and input behavior.
 
 Settings has a fixed version/search area between the header and scrollable rows.
 Search uses the same monochrome field on both surfaces, with an independent 48 dp
@@ -84,6 +86,10 @@ persisted, logged or synchronized. Material design settled in
 Current private capture locations/hashes and review limits are indexed in
 [menu readability references](ui-references/menu-readability.json). Keep this
 index current when changing the pictured controls; raw device images stay private.
+See the [pane orientation references](ui-references/split-orientation.json) for
+split app settings, rotation and workspace captures.
+See the [split workflow references](ui-references/split-workflow.json) for the
+workspace Restore and Pointer size controls.
 
 Use a meaningful 24 dp monochrome vector before a Settings/action row's label,
 with a 12 dp gap. Icons supplement text and live values; they are decorative
@@ -167,14 +173,19 @@ Split view adds Control panel > Layout on both surfaces with shared icon rows, c
 values, a 25-75% slider and equal/one-third/two-thirds presets. Single view shows
 one Open app target; split shows two spatial targets side by side or stacked,
 labeled Open left/right or Open up/down, mapping actual positions after Swap.
-Targets directly open their pickers. Hide split-only settings while single view
-is active. The main Apps action directly opens a combined launcher overlay with a
+Targets directly open their named pickers. Tapping a row in a bound picker opens
+the app in that destination and holding opens the one-time chooser. A bound
+picker keeps the same search/list as the global one and limits it to the chosen
+target. Hide split-only settings while Single is active. The main Apps action
+directly opens a combined launcher overlay with a
 Single / Left-right / Up-down selector and one search/list. Each choice applies
 immediately: split directions enable and reveal both panes (also from fullscreen),
 and Single ends split. No second enable toggle is required. Repeating the current
 visible layout does not resize it. Split rows have two
 48 dp minimum spatial launch actions; single rows retain normal tap/hold behavior.
-Opening the launcher or changing its mode does not resize the main controller
+Layout uses the same checked mode selector. Layout names the selected app and
+position in pane actions and names the apps affected by ending Split. Opening
+the launcher or changing its mode does not resize the main controller
 or touchpad. Advanced layout controls stay
 in Layout. Picker Up and system Back return to Layout when opened there;
 Close dismisses the whole flow, including nested pickers. Successful launch dismisses the menu.
@@ -194,7 +205,12 @@ The gray divider is 2 logical dp, with a centered 12 dp minimum grab band.
 Empty panes reuse IdleDesktop's gradient, sparse corner lines, title and centered
 Apps icon with the same single-view styling. Menus remain workspace-level overlays and dismiss outside;
 the reserved taskbar stays outside native app bounds. App pickers name their destination
-pane. Both apps use workspace orientation, preserving saved single-view choices.
+pane. Rotate presents the same monitor output choices across modes. In Split it
+also lists the current apps with their live pane orientation. Saved launch
+preferences live in the named App settings editor. In expanded status, use the
+launcher preference reader and show live and saved orientation separately.
+Scrolling keeps the write target aligned with the displayed app. Disable edits
+if the target changes and provide a way to reopen.
 Protected-screen guidance is confined to a visible protected pane.
 
 Phone touchpad header has a 48 dp Scroll action at the left, a centered group of

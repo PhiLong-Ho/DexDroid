@@ -18,6 +18,7 @@ open class SplitProbeFixture : Activity() {
     private var root: LinearLayout? = null
     private var clicks: Int = 0
     private var wheels: Int = 0
+    private var appWheelEvents = 0
     private var moves: Int = 0
     private var ups: Int = 0
     private var cancels: Int = 0
@@ -74,6 +75,17 @@ open class SplitProbeFixture : Activity() {
     class Left : SplitProbeFixture()
 
     class Right : SplitProbeFixture()
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
+            appWheelEvents++
+            observed.putFloat("appWheelX", event.x)
+            observed.putFloat("appWheelY", event.y)
+            observed.putFloat("appWheelV", event.getAxisValue(MotionEvent.AXIS_VSCROLL))
+            report()
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
 
     public override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -255,6 +267,7 @@ open class SplitProbeFixture : Activity() {
         observed.putInt("display", getDisplay()!!.getDisplayId())
         observed.putInt("clicks", clicks)
         observed.putInt("wheels", wheels)
+        observed.putInt("appWheelEvents", appWheelEvents)
         observed.putInt("moves", moves)
         observed.putInt("ups", ups)
         observed.putInt("cancels", cancels)

@@ -1,5 +1,8 @@
 package dev.dexdroid
 
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.util.Base64
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -11,15 +14,50 @@ class WorkspaceSnapshotTest {
     fun savedWorkspaceRoundTripsEveryRotationAndPreservesHiddenAndEmptyPanes() {
         for (rotation in 0..3) for (vertical in listOf(false, true)) {
             val full =
-                WorkspaceSnapshot(true, vertical, true, .65f, 1, 1, rotation, reader, browser)
+                WorkspaceSnapshot(
+                    true,
+                    vertical,
+                    true,
+                    .65f,
+                    1,
+                    1,
+                    rotation,
+                    reader.copy(orientation = AppOrientation.PORTRAIT_FLIPPED),
+                    browser.copy(orientation = AppOrientation.LANDSCAPE),
+                )
             assertEquals(full, WorkspaceSnapshot.decode(full.encode()))
             val empty = full.copy(first = null, maximized = -1)
             assertEquals(empty, WorkspaceSnapshot.decode(empty.encode()))
             assertNull(empty.app(0))
-            assertEquals(browser, empty.app(1))
+            assertEquals(full.second, empty.app(1))
         }
         val single = WorkspaceSnapshot(false, false, false, .5f, 0, -1, 3, reader, null)
         assertEquals(single, WorkspaceSnapshot.decode(single.encode()))
+    }
+
+    @Test
+    fun legacyRecordExplicitlyFollowsBothPanes() {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use { legacy ->
+            legacy.writeInt(1)
+            legacy.writeBoolean(true)
+            legacy.writeBoolean(true)
+            legacy.writeBoolean(true)
+            legacy.writeFloat(.65f)
+            legacy.writeInt(1)
+            legacy.writeInt(-1)
+            legacy.writeInt(3)
+            for (app in listOf(reader, browser)) {
+                legacy.writeBoolean(true)
+                legacy.writeUTF(app.component)
+                legacy.writeUTF(app.label)
+            }
+        }
+        val snapshot =
+            WorkspaceSnapshot.decode(Base64.getEncoder().encodeToString(bytes.toByteArray()))
+        assertEquals(WorkspaceSnapshot(true, true, true, .65f, 1, -1, 3, reader, browser), snapshot)
+        assertEquals(AppOrientation.FOLLOW, snapshot.first?.orientation)
+        assertEquals(AppOrientation.FOLLOW, snapshot.second?.orientation)
     }
 
     @Test

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "3c751f5d9ad891b32d91b952ec83546784a3e1a75d752f6cfbe1c910230e8d96",
+  "archive_bytes": 255914921,
+  "file_count": 5147,
+  "raw_bytes": 381602974,
+  "created_utc": "2026-12-09T14:46:19.143938+00:00",
+  "context": {
+    "scope": "Private Black Shark 4 Android 11 physical USB-C verification. Exact final split suite guards hidden reveal and shipping ownership; retained scoped device, host, rendered fixtures and earlier failures.",
+    "packaging_commit": "e3abae6d5e38f483dc86ea34c82aac17f2e1c73f",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\0.21.0-hidden-launch-verification\\evidence.zip"
+  }
+}

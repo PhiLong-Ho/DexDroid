@@ -2,6 +2,8 @@
 
 This guide takes a new maintainer from checkout to a first reviewable change.
 Use [coding practice](CODING_PRACTICE.md) for daily implementation and test selection.
+Use [feature interaction review](WORKFLOW.md#feature-interactions-before-implementation)
+to plan acceptance when an existing workflow overlaps the proposed change.
 Attach [local monitoring](LOCAL_MONITORING.md) to observe long commands independently.
 The [README](../README.md) remains the short install/user guide;
 [CONTRIBUTING](../CONTRIBUTING.md) is the command reference.
@@ -46,7 +48,7 @@ Python 3.10+. Use the repository Gradle wrapper. The bundled Android Studio JDK
 also works; do not commit SDK paths or signing material. Maintained Android
 sources are Kotlin under each source set's `kotlin/` directory; generated AIDL
 Java remains generated. Build scripts use Kotlin DSL. The wrapper pins Gradle
-8.14.7, AGP 8.10.1 and Kotlin 2.2.21 with JVM target 17.
+8.14.8, AGP 8.10.1 and Kotlin 2.2.21 with JVM target 17.
 
 ```powershell
 git clone https://github.com/PhiLong-Ho/DexDroid.git

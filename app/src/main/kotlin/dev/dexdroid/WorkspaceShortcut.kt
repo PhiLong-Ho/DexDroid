@@ -20,7 +20,7 @@ internal class WorkspaceShortcut(private val session: SessionService) : AutoClos
     @Volatile private var epoch = 0L
     @Volatile private var closed = false
     private var working = false
-    var message = "Save the current monitor workspace, then add its phone Home screen shortcut."
+    var message = "Save the current monitor workspace to restore it here or from your Home screen."
         private set
 
     var restoreNotice: String? = null
@@ -45,7 +45,7 @@ internal class WorkspaceShortcut(private val session: SessionService) : AutoClos
 
     private val timeout = Runnable {
         cancel(
-            "Workspace restoration timed out. Check the phone status and tap the shortcut to retry."
+            "Workspace restoration timed out. Check the phone status and try Restore workspace again."
         )
     }
     private val restore: WorkspaceRestore =
@@ -195,7 +195,7 @@ internal class WorkspaceShortcut(private val session: SessionService) : AutoClos
                                     .filterNot { it.isISOControl() }
                                     .take(200)
                                     .ifBlank { entry.packageName }
-                            return WorkspaceSnapshot.App(entry.flattenToString(), label)
+                            return app.copy(component = entry.flattenToString(), label = label)
                         }
                         snapshot =
                             confirmed.copy(
@@ -227,7 +227,7 @@ internal class WorkspaceShortcut(private val session: SessionService) : AutoClos
                     prefs.edit().putString("snapshot", snapshot!!.encode()).apply()
                     feedback(
                         updatePinned()
-                            ?: "Workspace saved. Add it to the phone Home screen or update it after arranging your apps."
+                            ?: "Workspace saved. Restore it here or add a phone Home screen shortcut."
                     )
                 }
             }

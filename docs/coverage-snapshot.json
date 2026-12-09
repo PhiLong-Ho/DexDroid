@@ -26,13 +26,13 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/CatalogAcceptance.kt": {
-      "sha256": "10ba879486e92695ebf16575c0f48d5864cf921d985edb275a20b00d63b92938",
+      "sha256": "b7e04fa0b72af1a44d27e2812de006e70d3e00a5930fff80843eae16bd2fb83f",
       "cases": [
         "run"
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/ChildLaunchAcceptance.kt": {
-      "sha256": "30e6ca29d23e9419b6c2614fafe647af58057e3df61e779e57a00417c81f3325",
+      "sha256": "b7102067ae4278097788774d7571a19aef8b4b21eecfa260c3022f161be92ba6",
       "cases": [
         "run"
       ]
@@ -66,7 +66,7 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/IdleAcceptance.kt": {
-      "sha256": "697d81f9ffe2f5d56868f94a3ff7d92f8bfee456e4259f89a6efeedba54fb732",
+      "sha256": "dfd25f19c58f61bf2f37037740090834ac0948bf07795dda75ea4398d3f9ad18",
       "cases": [
         "run"
       ]
@@ -88,7 +88,7 @@
       "cases": []
     },
     "app/src/androidTest/kotlin/dev/dexdroid/MenuReadabilityAssertions.kt": {
-      "sha256": "59b1b1efc0f558c64d58ab33edd508a91c1d43b285686c422c7b15bc96ab9b63",
+      "sha256": "79a41027ac7ee413f7f30305ee4cdd6096bd3dfb65976514a7c31ea2ca1847d6",
       "cases": []
     },
     "app/src/androidTest/kotlin/dev/dexdroid/MenuTextAssertions.kt": {
@@ -96,7 +96,7 @@
       "cases": []
     },
     "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt": {
-      "sha256": "2509bbd911fab99f64fbbfed8bfecab86dcbdf61efd07a6b8cfae1d356397e78",
+      "sha256": "4f0303b1b5cfcbb4c1431a72bf4802529e45660ae4913865175fa013226bc830",
       "cases": [
         "run"
       ]
@@ -120,7 +120,7 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt": {
-      "sha256": "df6ae2c8e9b741a117eef87f293d1a28fa6b962f769b20a3cbfebf99b49f49a1",
+      "sha256": "0089077c0e5a22c654a4ecd8fc4988e375644e1ef4ee06c8a8e0d6cf92bea6f8",
       "cases": [
         "run"
       ]
@@ -132,7 +132,7 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/PointerIdleAcceptance.kt": {
-      "sha256": "02dbaf8795b4d8ee5395e946b3e54e424b938e9f8504389d15922abb7e672586",
+      "sha256": "e81a2a3f44c555d4495eda3abf73907971701e2b0854e240e9dac7bf299d5011",
       "cases": [
         "run"
       ]
@@ -154,7 +154,7 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt": {
-      "sha256": "b760b87eb1a0d3fbe6d81bcc776a478b6c3053b451321b3c5b6e050a80abcfd7",
+      "sha256": "fb4812544f7c34e0f06cada6cfbceb37e9d3752762e929aecd86a7f1599f42fb",
       "cases": [
         "run"
       ]
@@ -170,7 +170,7 @@
       "cases": []
     },
     "app/src/androidTest/kotlin/dev/dexdroid/StopReturnAcceptance.kt": {
-      "sha256": "05caa8fee2e1ee0a3e328f59574855e3869ee3d3053e4d00e1087746fa820b50",
+      "sha256": "3badf09d580a8dc81b734507f475d3050f41235528ccbcdf75497c0f990e9686",
       "cases": [
         "run"
       ]
@@ -182,13 +182,13 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/UiAcceptance.kt": {
-      "sha256": "395870e0e3dd8ad2e39e95d09c4dff182d85358558dfee7c69319e51d60b4885",
+      "sha256": "05c32a09231e5444e4240871b706e3aca2997d869e7f208c178ab686f1fdb6ce",
       "cases": [
         "run"
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/WorkspaceShortcutAcceptance.kt": {
-      "sha256": "19bc4a6a83d28eaad4e1f8daa827676c40cad8467873318f3b88e1ddfa2fa01b",
+      "sha256": "d46850720f7ff50b8fbdb27bdb41eb0ebce012ad429e30afb046fa24ea0f937a",
       "cases": [
         "run"
       ]
@@ -224,7 +224,7 @@
       "cases": []
     },
     "app/src/androidTest/kotlin/dev/dexdroid/fixture/SplitProbeFixture.kt": {
-      "sha256": "0fa7f9f8f893d3abf16c658b0ef76248b33f539e4519376904e61bfeb8aae2be",
+      "sha256": "423b820528d0e753f2cda0fe459923477964e66a3b8007da3e5735e6edcc3fa1",
       "cases": []
     },
     "app/src/test/kotlin/dev/dexdroid/AudioPolicyLeaseTest.kt": {
@@ -376,11 +376,12 @@
       ]
     },
     "app/src/test/kotlin/dev/dexdroid/InputWindowStateTest.kt": {
-      "sha256": "163f068f75403fbb24e074b476ed4c98262f37eeb53fe022096b4f82ff276d08",
+      "sha256": "da46b7e0da3793ef704f5c1212258ec09b27470753871c3ccf4ab81907da0bbc",
       "cases": [
         "initialKeyboardReadinessRequiresTargetDisplayFocus",
         "rejectsStaleLetterboxHiddenPausedAndEmptyWindows",
         "requiresOwnedTouchableWindowOnExactDisplay",
+        "singleTouchJoinsNativeReadinessToExactWindowOwner",
         "supportsSystemUidAppButRejectsSystemLetterbox"
       ]
     },
@@ -461,6 +462,13 @@
         "switchingBindsOnlyTheSelectedMonitorAndDoesNotEditSnapshots"
       ]
     },
+    "app/src/test/kotlin/dev/dexdroid/MonitorTouchReadbackTest.kt": {
+      "sha256": "52d94f3240fce29617298fceef9f27a09871c5d0cbe48c3609d8b6d81a1623a8",
+      "cases": [
+        "expiredContactDoesNotStartProcessAndCompleteTextIsRead",
+        "timedOutProcessIsTerminatedAndReportIsRemoved"
+      ]
+    },
     "app/src/test/kotlin/dev/dexdroid/NativeImeLeaseTest.kt": {
       "sha256": "797191093b00dcd428aad2fcd398c642d7522a6b6d6b603626d6e28a9f2c351e",
       "cases": [
@@ -494,6 +502,14 @@
         "retiringSessionRejectsLateCallbacksAndTimeout",
         "timeoutPreservesActualOutcomeAndAllowsLateCurrentReadback",
         "unchangedConfigurationDoesNotCreateMorePolicyWork"
+      ]
+    },
+    "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt": {
+      "sha256": "68bcf6c32dcbafd3d177d60841b185053a1000df6bc761f8c6960492359480e2",
+      "cases": [
+        "fitsUprightAndFlippedContentWithinEitherSplitDirection",
+        "paneChoiceStaysWithLogicalAppAndDoesNotBecomeASingleLayoutChoice",
+        "semanticSingleOrientationUsesOutputShapeAndKeepsFollowFallback"
       ]
     },
     "app/src/test/kotlin/dev/dexdroid/PhoneScreenLeaseTest.kt": {
@@ -563,7 +579,7 @@
       ]
     },
     "app/src/test/kotlin/dev/dexdroid/SettingsSearchTest.kt": {
-      "sha256": "04301b9dc01cd952311978bc60df751a9124a9e5c39122aa3c2c554ed01dddca",
+      "sha256": "8bc2b7d2f3ea9f84d2332965b058a678aa3f61450a2c910d726102906dc3da88",
       "cases": [
         "allSettingsRemainDiscoverableIncludingRenamedShutdown",
         "emptyAndNoResultsAreDeterministic",
@@ -624,9 +640,10 @@
       ]
     },
     "app/src/test/kotlin/dev/dexdroid/WorkspaceSnapshotTest.kt": {
-      "sha256": "7dc0f9133480d3c8d2e370b28b691e2404e4270ee6f2329d45ca222b4f8fffdf",
+      "sha256": "32d3dd93c7ddca41de88ad4a2e934c9db936eef974dd786a586b134e78bb6f6f",
       "cases": [
         "impossibleOrUnsafeWorkspaceValuesAreRejected",
+        "legacyRecordExplicitlyFollowsBothPanes",
         "malformedUnknownAndTrailingSavedRecordsAreRejected",
         "restorationStartsUnmaximizedThenRestoresFinalLogicalSelection",
         "savedWorkspaceRoundTripsEveryRotationAndPreservesHiddenAndEmptyPanes"
@@ -744,7 +761,7 @@
       ]
     },
     "tools/tests/test_quality_tools.py": {
-      "sha256": "4add054b871d880ddb08479ebc6dead23a27ffb6f7ba07663e9cf47ffba28ab9",
+      "sha256": "2757371e46fae3ec0eb5c44a2892124e423b113bde26569cfc9e3b24f36dfbdb",
       "cases": [
         "DeviceSelectionTests.test_multiple_devices_need_explicit_selection",
         "DeviceSelectionTests.test_single_ready_device_is_selected",
@@ -759,6 +776,7 @@
         "InstrumentationResultTests.test_adb_success_does_not_hide_android_failure",
         "InstrumentationResultTests.test_missing_final_status_crash_and_no_checks_fail",
         "InstrumentationResultTests.test_nonzero_adb_exit_fails_even_with_success_text",
+        "InstrumentationResultTests.test_passing_labels_can_describe_failure_without_masking_failing_records",
         "InstrumentationResultTests.test_requires_exact_final_code",
         "InstrumentationResultTests.test_success_requires_android_success_code_and_actual_pass",
         "RunnerEvidenceTests.test_failed_suite_is_recorded_stops_all_and_restores_controller",
@@ -1012,10 +1030,13 @@
       "app/src/test/kotlin/dev/dexdroid/GeometryTest.kt::unavailablePhysicalSizeRejectsInput"
     ],
     "DX-SCROLL-001": [
-      "app/src/androidTest/kotlin/dev/dexdroid/DeviceChecks.kt::onStart"
+      "app/src/androidTest/kotlin/dev/dexdroid/DeviceChecks.kt::onStart",
+      "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt::run"
     ],
     "DX-PROFILE-001": [
-      "app/src/androidTest/kotlin/dev/dexdroid/DeviceChecks.kt::onStart"
+      "app/src/androidTest/kotlin/dev/dexdroid/DeviceChecks.kt::onStart",
+      "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt::run",
+      "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt::semanticSingleOrientationUsesOutputShapeAndKeepsFollowFallback"
     ],
     "DX-DISPLAY-001": [
       "app/src/androidTest/kotlin/dev/dexdroid/DeviceChecks.kt::onStart",
@@ -1139,6 +1160,7 @@
       "tools/tests/test_quality_tools.py::InstrumentationResultTests.test_adb_success_does_not_hide_android_failure",
       "tools/tests/test_quality_tools.py::InstrumentationResultTests.test_missing_final_status_crash_and_no_checks_fail",
       "tools/tests/test_quality_tools.py::InstrumentationResultTests.test_nonzero_adb_exit_fails_even_with_success_text",
+      "tools/tests/test_quality_tools.py::InstrumentationResultTests.test_passing_labels_can_describe_failure_without_masking_failing_records",
       "tools/tests/test_quality_tools.py::InstrumentationResultTests.test_requires_exact_final_code",
       "tools/tests/test_quality_tools.py::InstrumentationResultTests.test_success_requires_android_success_code_and_actual_pass",
       "tools/tests/test_quality_tools.py::RunnerEvidenceTests.test_failed_suite_is_recorded_stops_all_and_restores_controller",
@@ -1280,6 +1302,7 @@
     ],
     "DX-MONITOR-002": [
       "app/src/androidTest/kotlin/dev/dexdroid/MonitorProfilesAcceptance.kt::run",
+      "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt::run",
       "app/src/test/kotlin/dev/dexdroid/MonitorProfilesTest.kt::deleteClearsAllReferencesButNotOtherProfilesOrBindings",
       "app/src/test/kotlin/dev/dexdroid/MonitorProfilesTest.kt::switchingBindsOnlyTheSelectedMonitorAndDoesNotEditSnapshots"
     ],
@@ -1331,9 +1354,12 @@
       "app/src/test/kotlin/dev/dexdroid/ForegroundLaunchTest.kt::missingCallbackDoesNotInferCompletionFromStartCodeOrRetry",
       "app/src/test/kotlin/dev/dexdroid/ForegroundLaunchTest.kt::onlyConfirmedSoleHiddenExactFullscreenTaskUsesCompletion",
       "app/src/test/kotlin/dev/dexdroid/ForegroundLaunchTest.kt::rejectedStartAndLostOwnershipTerminateWithoutAnotherStart",
+      "app/src/test/kotlin/dev/dexdroid/InputWindowStateTest.kt::singleTouchJoinsNativeReadinessToExactWindowOwner",
       "app/src/test/kotlin/dev/dexdroid/LaunchScopeTest.kt::currentSingleViewAcceptsItsResult",
       "app/src/test/kotlin/dev/dexdroid/LaunchScopeTest.kt::replacementBridgeSplitAndMissingOwnerRejectOldResults",
-      "app/src/test/kotlin/dev/dexdroid/LaunchScopeTest.kt::stopAndRestartCannotReuseAnOldResultEvenWithTheSameDisplay"
+      "app/src/test/kotlin/dev/dexdroid/LaunchScopeTest.kt::stopAndRestartCannotReuseAnOldResultEvenWithTheSameDisplay",
+      "app/src/test/kotlin/dev/dexdroid/MonitorTouchReadbackTest.kt::expiredContactDoesNotStartProcessAndCompleteTextIsRead",
+      "app/src/test/kotlin/dev/dexdroid/MonitorTouchReadbackTest.kt::timedOutProcessIsTerminatedAndReportIsRemoved"
     ],
     "DX-CATALOG-001": [
       "app/src/androidTest/kotlin/dev/dexdroid/CatalogAcceptance.kt::run",
@@ -1376,6 +1402,7 @@
       "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt::run",
       "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt::run",
       "app/src/androidTest/kotlin/dev/dexdroid/UiAcceptance.kt::run",
+      "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt::paneChoiceStaysWithLogicalAppAndDoesNotBecomeASingleLayoutChoice",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutTest.kt::launchTargetsFollowSpatialPositionThroughDirectionAndSwap",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutTest.kt::maximizeKeepsHiddenNativeBufferAndRestoreRetainsLayout",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutTest.kt::oversizedGapStillPartitionsSmallWorkspace",
@@ -1392,6 +1419,7 @@
       "app/src/test/kotlin/dev/dexdroid/InputWindowStateTest.kt::rejectsStaleLetterboxHiddenPausedAndEmptyWindows",
       "app/src/test/kotlin/dev/dexdroid/InputWindowStateTest.kt::requiresOwnedTouchableWindowOnExactDisplay",
       "app/src/test/kotlin/dev/dexdroid/InputWindowStateTest.kt::supportsSystemUidAppButRejectsSystemLetterbox",
+      "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt::fitsUprightAndFlippedContentWithinEitherSplitDirection",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutTest.kt::maximizeKeepsHiddenNativeBufferAndRestoreRetainsLayout",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutTest.kt::oversizedGapStillPartitionsSmallWorkspace",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutTest.kt::paneTargetsRoundTripThroughFourRotationsAndFit",
@@ -1411,6 +1439,7 @@
       "app/src/test/kotlin/dev/dexdroid/ModernInputWindowTest.kt::failingDiagnosticCallbacksCannotChangePendingResult",
       "app/src/test/kotlin/dev/dexdroid/ModernInputWindowTest.kt::ignoresOtherDisplaysAndRequiresNativeAppGeometry",
       "app/src/test/kotlin/dev/dexdroid/ModernInputWindowTest.kt::requiresStableOwnedTaskComponentUidAndPropagatesFailures",
+      "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt::paneChoiceStaysWithLogicalAppAndDoesNotBecomeASingleLayoutChoice",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutPreferencesTest.kt::explicitEndRetainsLastGeometryForNextEnable",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutPreferencesTest.kt::extremeSavedRatiosStayWithinSupportedBounds",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutPreferencesTest.kt::freshPreferencesUseSingleViewAndEqualLeftRight",
@@ -1586,6 +1615,7 @@
       "app/src/test/kotlin/dev/dexdroid/WorkspaceRestoreTest.kt::validationFailureDoesNotChangeExistingWorkspace",
       "app/src/test/kotlin/dev/dexdroid/WorkspaceRestoreTest.kt::waitsForRealCompletionsAndLaunchesSelectedPaneLast",
       "app/src/test/kotlin/dev/dexdroid/WorkspaceSnapshotTest.kt::impossibleOrUnsafeWorkspaceValuesAreRejected",
+      "app/src/test/kotlin/dev/dexdroid/WorkspaceSnapshotTest.kt::legacyRecordExplicitlyFollowsBothPanes",
       "app/src/test/kotlin/dev/dexdroid/WorkspaceSnapshotTest.kt::malformedUnknownAndTrailingSavedRecordsAreRejected",
       "app/src/test/kotlin/dev/dexdroid/WorkspaceSnapshotTest.kt::restorationStartsUnmaximizedThenRestoresFinalLogicalSelection",
       "app/src/test/kotlin/dev/dexdroid/WorkspaceSnapshotTest.kt::savedWorkspaceRoundTripsEveryRotationAndPreservesHiddenAndEmptyPanes"
@@ -1663,6 +1693,7 @@
     "DX-CURSOR-001": [
       "app/src/androidTest/kotlin/dev/dexdroid/DeviceChecks.kt::onStart",
       "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt::run",
+      "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt::run",
       "app/src/androidTest/kotlin/dev/dexdroid/PointerIdleAcceptance.kt::run",
       "app/src/test/kotlin/dev/dexdroid/PointerIdleTest.kt::idleDeadlineAndRenewalRejectOldWork",
       "app/src/test/kotlin/dev/dexdroid/PointerIdleTest.kt::oldServiceHoldCannotReleaseRecreatedPolicyOwner",

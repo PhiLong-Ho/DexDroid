@@ -30,6 +30,8 @@ flowchart TB
         Host[Presentation or MonitorActivity]
         ShellUI[MonitorShell]
         Viewport[DesktopViewport: output and reserved native content]
+        Split[SplitWorkspace and per-pane geometry]
+        Profiles[Package-targeted app preferences]
         Phone --> Session
         Shared -.-> Phone
         Shared -.-> ShellUI
@@ -37,6 +39,9 @@ flowchart TB
         Host --> ShellUI
         Session --> Host
         Session --> Viewport
+        Session --> Split
+        Session --> Profiles
+        Split --> Host
         Viewport --> Host
         Viewport --> ShellUI
         Session --> Capabilities
@@ -67,6 +72,8 @@ flowchart TB
     Session --> Shizuku
     Shizuku --> Primary
     Shizuku --> Secondary
+    Split --> Primary
+    Split --> Secondary
     Primary --> Android
     Secondary --> Android
     Android --> Apps
@@ -117,7 +124,7 @@ into arbitrary apps. See the detailed input and compatibility sections below.
 | --- | --- |
 | `MonitorActivity` | Independent physical-monitor host on eligible API 36+ displays; generation/display checked attachment to service-owned content |
 | `MainActivity` | Phone controller, dialogs, touchpad recognizers; binds to service |
-| `SessionService` | Foreground session, display discovery, Shizuku connection, preferences, input arbitration, presentation and cursor |
+| `SessionService` | Foreground session, display discovery, Shizuku connection, preferences, input arbitration, presentation and custom pointer size/visibility |
 | `DeskService` / `IDeskService.aidl` | Shizuku shell user service (`:desktop`); virtual display, targeted launch and input injection |
 | `SplitWorkspace` / `SplitLayout` | Service-owned two-pane displays, layout/rollback and bounded pane input; pure logical geometry |
 | `LayoutPanel` | Shared current-state layout controls on phone and monitor |

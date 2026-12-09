@@ -22,7 +22,8 @@ flowchart LR
     UI[Phone or monitor picker] --> Catalog[AppCatalog cache and worker]
     Packages[Package broadcasts] --> Catalog
     Debug[Debug source-set input diagnostic only] --> Catalog
-    UI --> Choice[LauncherControls captured destination]
+    UI --> Choice[LauncherControls global or bound destination]
+    Choice --> Mode[LayoutModeControls for Global Apps and Layout]
     Choice --> Session[SessionService]
     Session --> Notice[One main-owned LaunchFeedback ticket]
     Session --> Pending[One PendingLaunch preserving callbacks and guard]
@@ -63,6 +64,10 @@ sequenceDiagram
     else Warm catalog
         C-->>UI: Searchable cached rows
     end
+    opt Layout target or empty pane already names the destination
+        UI->>S: Capture the exact logical pane and session
+        UI->>UI: Show one row action per app and retain the token through one-time choice and Up
+    end
     UI->>S: Launch using captured picker generation and pane
     alt Current token and valid destination
         S->>S: Consume picker and publish displayed feedback ticket
@@ -101,6 +106,17 @@ sequenceDiagram
     D-->>S: One-way task occupancy callback
     S->>S: Validate generation and display before idle update
     Note over S,D: Occupancy describes task ownership, not rendered pixels
+    opt Android 11 Single touch after phone handoff
+        S->>D: Send original mapped monitor DOWN to the owned display
+        D->>N: Read top task and correlate dispatcher and WindowManager window records
+        D->>N: Recheck display, task, component and UID within original DOWN deadline
+        D->>S: Verify uncanceled contact immediately before DOWN
+        alt The same target has a live touch window and the contact is current
+            D->>N: Submit the original contact once
+        else Ownership changed or the contact expired
+            D->>D: Suppress the contact through release
+        end
+    end
 ```
 
 ## Change and verification boundaries

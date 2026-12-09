@@ -6,10 +6,15 @@
 
 **Status**: Implemented candidate; scoped Xiaomi acceptance recorded separately from release gates
 
-**Input**: Save the current external workspace once, then reopen its apps and arrangement with one phone Home screen action.
+**Input**: Save the current external workspace once, then reopen its apps and
+arrangement from Settings or a phone Home screen shortcut.
 
 Uses the [Spec Kit structure](../templates/spec.md). [Baseline FR-038](../../SPEC.md)
 and DX-SHORTCUT-001 own the observable contract.
+
+Captured split app orientations are part of the saved arrangement. Restoring
+an older workspace makes both apps follow their panes. Both versions preserve
+current app defaults.
 
 ## User Scenarios & Testing
 
@@ -32,8 +37,11 @@ entry and actual pinned icon, and verify physical-output placement and usable in
    setup explains Home pages and manual shortcut-permission recovery. Submission/cancellation
    does not erase the snapshot or falsely claim a successful pin.
 3. **Given** a stopped or different running desktop, **When** Restore workspace is
-   tapped, **Then** all apps are checked before replacement, cleanup/layout/app
+   tapped in phone or monitor Settings or on the phone Home screen, **Then** all
+   apps are checked before replacement, cleanup/layout/app
    launches complete in order, and final pane selection/maximization is restored.
+   Settings disables restoration when there is no saved snapshot or a save or
+   restore is already active. No launcher pin is needed for either Settings action.
 4. **Given** missing monitor/Shizuku or busy configuration, **When** activated,
    **Then** status explains waiting/recovery without opening a target on the phone.
 5. **Given** a missing/disabled/ambiguous launch entry, **When** saving or restoring,
@@ -74,15 +82,17 @@ User approved Settings as one-time setup, clarified apps + layout expectation an
 instructed implementation after the effort/blast-radius proposal. Experts
 `/root/workspace_shortcut_ui` and `/root/workspace_shortcut_arch` approve the scoped
 approach. [Change record](../changes/saved-launch-shortcut.md) retains the decision.
-Both surfaces share current/saved summaries, Save/Update, pin, Clear and honest
+Both surfaces share current/saved summaries, Save/Update, Restore, pin, Clear and honest
 operation feedback. Existing fixed Up/Close, scrolling and outside dismissal apply.
 
 ```mermaid
 flowchart LR
     Arrange[Arrange monitor apps and layout] --> Save[Save current workspace]
+    Save --> InApp[Restore workspace in Settings]
     Save --> Pin[Add to phone Home screen]
     Pin --> Confirm[Launcher adds icon or asks for confirmation]
     Confirm --> Tap[Tap Restore workspace]
+    InApp --> Validate
     Tap --> Validate{Apps available?}
     Validate -->|No| Keep[Keep current workspace and explain]
     Validate -->|Yes| Wait[Wait for monitor and connection]

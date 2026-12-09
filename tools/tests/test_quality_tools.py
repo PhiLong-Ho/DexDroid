@@ -26,6 +26,19 @@ class InstrumentationResultTests(unittest.TestCase):
         output = "INSTRUMENTATION_RESULT: stream=PASS ready\nFAIL broken\nINSTRUMENTATION_CODE: 0\n"
         self.assertFalse(run_device_checks.instrumentation_passed(output, 0))
 
+    def test_passing_labels_can_describe_failure_without_masking_failing_records(self):
+        report = (
+            "INSTRUMENTATION_RESULT: stream=PASS foreground failure is recoverable\r\n"
+            "PASS rejected launch does not expose the raw component failure\r\n"
+        )
+        success = "INSTRUMENTATION_CODE: -1\r\n"
+        self.assertTrue(run_device_checks.instrumentation_passed(report + success, 0))
+        for failure in ("FAIL unexpected launch", "INSTRUMENTATION_ABORTED: Process crashed"):
+            with self.subTest(failure=failure):
+                self.assertFalse(
+                    run_device_checks.instrumentation_passed(report + failure + "\r\n" + success, 0)
+                )
+
     def test_missing_final_status_crash_and_no_checks_fail(self):
         for output in [
             "PASS ready\n",

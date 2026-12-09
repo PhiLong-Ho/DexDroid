@@ -76,6 +76,7 @@ sequenceDiagram
     D->>D: Resolve window service Binder and await input transactions<br/>without application-global initialization
     alt Current owner and cleanup confirmed
         W->>D: Focus only captured live controller task
+        D->>D: Validate display 0, exact MainActivity and sole task<br/>Use zero-animation options after Android 11 desktop creation
     else Obsolete owner or unconfirmed cleanup
         W->>W: Skip controller return
     end
@@ -89,7 +90,11 @@ sequenceDiagram
 
 Backgrounding, phone-task destruction and OEM Presentation removal are distinct.
 Keep host-attachment deadlines, stale-generation rejection, owner-aware teardown
-and confirmed explicit-Stop return. These diagrams establish no native Stop pass
+and confirmed explicit-Stop return. On Android 11 the primary shell helper keeps
+fixed zero-animation options from desktop creation through cleanup. The shared
+existing-controller task request uses them for Stop and Developer Mode shutdown.
+Newer systems and helpers that have never created a desktop use the basic return
+options. These diagrams establish no native Stop pass
 or resolution of the retained initial child/split diagnosis; use the separate source/device-
 bound acceptance records for actual outcomes.
 

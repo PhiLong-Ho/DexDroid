@@ -1101,8 +1101,15 @@ class IdleAcceptance(private val runner: Instrumentation?) {
                 session!!.launch(ComponentName("dev.dexdroid", "dev.dexdroid.DoesNotExist"), null)
             })
             await(
-                { session!!.diagnosticText().contains("Desktop operation failed:") },
-                "rejected launch reports an error",
+                {
+                    session!!.status == "App launch failed. Check the app and try again." &&
+                        session!!.diagnosticText().contains("App launch failed: details omitted")
+                },
+                "rejected launch shows a user-facing error and a sanitized diagnostic",
+            )
+            check(
+                !session!!.diagnosticText().contains("DoesNotExist"),
+                "rejected launch does not expose the raw component failure",
             )
             check(!session!!.hasDesktopApp(), "rejected launch retains idle state")
             idle(true)

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "72ee58131f43af42b2927941e6433c48a2943651bf5f6b658afaa00c14606686",
+  "archive_bytes": 256001,
+  "file_count": 19,
+  "raw_bytes": 774361,
+  "created_utc": "2026-12-07T15:22:57.828423+00:00",
+  "context": {
+    "scope": "DexDroid split workflow input. Private local host/emulator evidence; see run scope and summary.",
+    "packaging_commit": "e3abae6d5e38f483dc86ea34c82aac17f2e1c73f",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\split-workflow-input\\evidence.zip"
+  }
+}

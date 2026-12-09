@@ -101,8 +101,8 @@ android {
         applicationId = "dev.dexdroid"
         minSdk = 30
         targetSdk = 36
-        versionCode = 53
-        versionName = "0.20.0"
+        versionCode = 54
+        versionName = "0.21.0"
         testInstrumentationRunner = "dev.dexdroid.DeviceChecks"
     }
     lint {

@@ -60,6 +60,7 @@ open class MainActivity : Activity() {
     private class MenuEntry(@JvmField val page: String?, @JvmField val render: Runnable?) {
         @JvmField var scroll: Int = 0
         @JvmField var query: String? = null
+        var listState: Parcelable? = null
         @JvmField var selectionValid: BooleanSupplier? = BooleanSupplier { false }
     }
 
@@ -492,7 +493,12 @@ open class MainActivity : Activity() {
             val query =
                 decor.findViewWithTag<EditText?>("phone-app-search")
                     ?: decor.findViewWithTag<EditText?>("phone-settings-search")
+                    ?: decor.findViewWithTag<EditText?>("phone-app-profile-search")
             if (query != null) previous!!.query = query!!.getText()!!.toString()
+            previous.listState =
+                (decor.findViewWithTag<ListView>("phone-app-list")
+                        ?: decor.findViewWithTag<ListView>("phone-app-profile-list"))
+                    ?.onSaveInstanceState()
         }
         val entry = MenuEntry(page, render)
         settingsSearch?.close()
@@ -661,9 +667,14 @@ open class MainActivity : Activity() {
         if (settingsDialog == null) return
         val decor = settingsDialog!!.getWindow()!!.getDecorView()
         val query =
-            decor.findViewWithTag<EditText?>("phone-app-search")
-                ?: decor.findViewWithTag<EditText?>("phone-settings-search")
+            decor.findViewWithTag<EditText>("phone-app-search")
+                ?: decor.findViewWithTag<EditText>("phone-settings-search")
+                ?: decor.findViewWithTag<EditText>("phone-app-profile-search")
         if (query != null && target!!.query != null) query!!.setText(target!!.query)
+        val list =
+            decor.findViewWithTag<ListView>("phone-app-list")
+                ?: decor.findViewWithTag<ListView>("phone-app-profile-list")
+        target.listState?.let { list?.onRestoreInstanceState(it) }
         val scroll = decor.findViewWithTag<ScrollView?>("phone-menu-scroll")
         if (scroll != null) style!!.restoreScroll(scroll!!, target!!.scroll)
     }
@@ -672,6 +683,20 @@ open class MainActivity : Activity() {
         if (session == null) return
         pad!!.cancel()
         val body = beginMenu("App settings", "app-settings", true, Runnable({ this.appSettings() }))
+        settingAction(
+            body,
+            "Choose an app",
+            { "Edit settings for any installed app" },
+            { appProfilePicker() },
+            icon = R.drawable.ic_apps,
+            tag = "phone-app-profile-picker",
+        )
+        val current = session!!
+        val pkg = current.activePackage.orEmpty()
+        if (pkg.isEmpty()) {
+            refreshMenu()
+            return
+        }
         body.addView(label(activeAppName(), 14))
         settingAction(
             body,
@@ -680,24 +705,50 @@ open class MainActivity : Activity() {
                 if (session!!.swipeScrolling()) "Swipe \u00b7 " + speedName()
                 else "Wheel \u00b7 " + speedName()
             },
-            Runnable({ this.scrollConfiguration() }),
+            Runnable { if (current.activePackage == pkg) scrollConfiguration() },
             icon = R.drawable.ic_scroll,
         )
         settingAction(
             body,
             "Save app settings",
             { "Save rotation and current app preferences" },
-            Runnable(session!!::saveAppSettings),
+            Runnable { if (current.activePackage == pkg) current.saveAppSettings() },
             icon = R.drawable.ic_save,
         )
         settingAction(
             body,
             "Reset app settings",
-            { "Restore defaults for " + activeAppName()!! },
-            Runnable(session!!::resetAppSettings),
+            { "Restore defaults for " + pkg },
+            Runnable { if (current.activePackage == pkg) current.resetAppSettings() },
             icon = R.drawable.ic_reset,
         )
         refreshMenu()
+    }
+
+    private fun appProfilePicker() {
+        val current = session ?: return
+        val catalog = current.appCatalog ?: return
+        val body = beginMenu("Choose an app", "app-profile-picker", false, { appProfilePicker() })
+        val window = settingsDialog!!.window!!
+        window.clearFlags(
+            WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        )
+        window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+        )
+        val picker =
+            AppProfilePicker(catalog, style!!, body, EditText(this), "phone") { appProfile(it) }
+        menuCleanup = Runnable(picker::close)
+        body.requestFocus()
+    }
+
+    private fun appProfile(app: AppCatalog.Entry) {
+        val current = session ?: return
+        val body = beginMenu(app.name, "app-profile", true, { appProfile(app) })
+        val panel = body.parent.parent as LinearLayout
+        appProfileEditor(current, style!!, body, panel, app, "phone", ::menuBack)
     }
 
     open fun controllerMenu(): Dialog? {
@@ -737,31 +788,48 @@ open class MainActivity : Activity() {
     private fun rotation() {
         if (session == null) return
         pad!!.cancel()
-        val content =
-            beginMenu("Monitor orientation", "rotation", true, Runnable({ this.rotation() }))
-        section(content, "ORIENTATION")
-        val choices = RadioGroup(this)
-        content.addView(choices)
-        for (i in 0..3) style!!.choice(choices, orientations!![i], "phone-rotation-" + i, 101 + i)
-        choices.check(101 + session!!.rotation)
-        choices.setOnCheckedChangeListener({ g, id ->
+        val content = beginMenu("Rotate", "rotation", true, { rotation() })
+        section(content, "MONITOR ORIENTATION")
+        monitorAngleChoices(
+            content,
+            style!!,
+            orientations!!,
+            "phone-rotation",
+            session!!.rotation,
+        ) { angle ->
             if (!updatingMenu) {
-                session!!.rotate(id - 101, true)
+                session!!.rotate(angle, true)
                 menuBack()
             }
-        })
-        section(content, "APP")
-        settingAction(
-            content,
-            "Save for app",
-            { activeAppName() },
-            {
-                session!!.rememberApp(true)
-                refreshMenu()
-            },
-            icon = R.drawable.ic_save,
-        )
+        }
+        if (session!!.split == null) return
+        section(content, "APP ORIENTATION")
+        val apps = session!!.paneApps()
+        if (apps.isEmpty()) content.addView(label("No apps open", 14))
+        for (app in apps) {
+            settingAction(
+                content,
+                app.label,
+                { app.workspace.state().orientation(app.pane).paneLabel() },
+                { if (app.current()) paneOrientation(app) },
+                tag = "phone-pane-rotate-" + app.pane,
+            )
+        }
         refreshMenu()
+    }
+
+    private fun paneOrientation(app: PaneApp) {
+        val body = beginMenu(app.label, "pane-orientation", true, { paneOrientation(app) })
+        orientationChoices(
+            body,
+            style!!,
+            "phone-pane-orientation",
+            "Follow pane",
+            app.workspace.state().orientation(app.pane),
+        ) {
+            if (app.current() && app.workspace.rotateApp(app.pane, app.component, it)) menuBack()
+            else session?.report("The app or pane changed. Reopen Rotate.")
+        }
     }
 
     private fun speedName(): String {
@@ -769,72 +837,14 @@ open class MainActivity : Activity() {
         return if (speed < .35f) "Slow" else if (speed < .75f) "Normal" else "Fast"
     }
 
-    private fun scrollConfiguration() {
-        if (session == null) return
+    private fun scrollConfiguration(
+        target: SessionService.ScrollEditorTarget? = session?.scrollEditorTarget()
+    ) {
+        val current = session ?: return
         pad!!.cancel()
-        val content =
-            beginMenu("Scrolling", "scroll", true, Runnable({ this.scrollConfiguration() }))
-        if (session!!.activePackage!!.isEmpty()) {
-            content.addView(label("Select an app before configuring scrolling", 13))
-            return
-        }
-        val app = label(activeAppName()!! + " \u00b7 Saved automatically", 12)
-        app.setTextColor(Color.LTGRAY)
-        content.addView(app)
-        section(content, "MODE")
-        val mode = RadioGroup(this)
-        content.addView(mode)
-        val modes =
-            arrayOf<String?>("Swipe \u00b7 Touchscreen drag", "Wheel \u00b7 Mouse scrolling")
-        for (i in 0..1) style!!.choice(
-            mode,
-            modes!![i],
-            if (i == 0) "phone-swipe" else "phone-wheel",
-            201 + i,
-        )
-        mode.check(if (session!!.swipeScrolling()) 201 else 202)
-        mode.setOnCheckedChangeListener({ g, id ->
-            if (!updatingMenu) {
-                session!!.setSwipeScrolling(id == 201)
-                refreshMenu()
-            }
-        })
-        section(content, "SPEED")
-        val speed = RadioGroup(this)
-        content.addView(speed)
-        val speeds = arrayOf<String?>("Slow \u00b7 20%", "Normal \u00b7 50%", "Fast \u00b7 100%")
-        for (i in 0..2) style!!.choice(speed, speeds!![i], "phone-speed-" + i, 211 + i)
-        speed.check(
-            if (session!!.scrollSpeed() < .35f) 211
-            else if (session!!.scrollSpeed() < .75f) 212 else 213
-        )
-        speed.setOnCheckedChangeListener({ g, id ->
-            if (!updatingMenu) {
-                session!!
-                    .prefs!!
-                    .edit()!!
-                    .putFloat(
-                        "scrollSpeed." + session!!.activePackage!!,
-                        floatArrayOf(.2f, .5f, 1f)[id - 211],
-                    )!!
-                    .apply()
-                session!!.report(
-                    ("Scroll speed \u00b7 " +
-                        speedName() +
-                        " (" +
-                        Math.round(session!!.scrollSpeed() * 100) +
-                        "%)")
-                )
-                refreshMenu()
-            }
-        })
-        menuUpdaters.add({
-            mode.check(if (session!!.swipeScrolling()) 201 else 202)
-            speed.check(
-                if (session!!.scrollSpeed() < .35f) 211
-                else if (session!!.scrollSpeed() < .75f) 212 else 213
-            )
-        })
+        val body = beginMenu("Scrolling", "scroll", true, { scrollConfiguration(target) })
+        val editor = AppScrollPanel(current, style!!, body, "phone", target, activeAppName())
+        menuUpdaters.add(editor::refresh)
     }
 
     private fun activeAppName(): String? {
@@ -884,8 +894,10 @@ open class MainActivity : Activity() {
         current: Supplier<String?>?,
         action: Runnable?,
         icon: Int = 0,
+        tag: String? = null,
     ) {
         val line = menuRow(root)
+        line.tag = tag
         if (icon != 0) style!!.settingIcon(line, icon)
         val value = menuText(line, title)
         val arrow = ImageView(this)
@@ -941,6 +953,13 @@ open class MainActivity : Activity() {
         } finally {
             updatingMenu = false
         }
+    }
+
+    private fun pointerSize() {
+        val owner = session ?: return
+        val content = beginMenu("Pointer size", "pointer-size", true, { pointerSize() })
+        val panel = PointerSizePanel(owner, style!!, content, "phone")
+        menuUpdaters.add(panel::refresh)
     }
 
     private fun pointerSpeed() {
@@ -1134,6 +1153,14 @@ open class MainActivity : Activity() {
             icon = R.drawable.ic_speed,
         )
         search.bind("pointer", list.getChildAt(list.childCount - 1))
+        settingAction(
+            list,
+            "Pointer size",
+            { session!!.pointerSize.label },
+            { pointerSize() },
+            icon = R.drawable.ic_pointer,
+        )
+        search.bind("pointer-size", list.getChildAt(list.childCount - 1))
         settingToggle(
             list,
             "Scroll direction",
@@ -1331,14 +1358,48 @@ open class MainActivity : Activity() {
         rootMenu(Runnable({ this.apps() }))
     }
 
-    private fun appOrientation(app: AppCatalog.Entry, pane: Int, parent: Runnable?) {
-        val body = beginMenu(app.name, "app-rotation", true, { appOrientation(app, pane, parent) })
-        val choice = session!!.beginAppSelection(pane)
+    private fun appOrientation(
+        app: AppCatalog.Entry,
+        pane: Int,
+        destination: SessionService.AppSelection? = null,
+        boundLauncher: LauncherControls? = null,
+    ) {
+        val body =
+            beginMenu(
+                app.name,
+                "app-rotation",
+                true,
+                { appOrientation(app, pane, destination, boundLauncher) },
+            )
+        val choice =
+            if (boundLauncher != null) destination
+            else if (destination == null) session!!.beginAppSelection(pane)
+            else session!!.resumeAppSelection(destination)
+        if (destination != null) session!!.previewAppSelection(choice, true)
         menuNavigation.current()!!.selectionValid = BooleanSupplier {
             session != null && session!!.currentAppSelection(choice)
         }
-        menuCleanup = Runnable { session!!.finishAppSelection(choice) }
-        section(body, "THIS LAUNCH ONLY")
+        menuCleanup = Runnable {
+            if (boundLauncher == null) session!!.finishAppSelection(choice)
+            else if (menuNavigation.current()?.page == "apps") boundLauncher.releasePreview()
+            else boundLauncher.close()
+        }
+        val position = destination?.workspace?.panePosition(pane)
+        section(
+            body,
+            if (position == null) "THIS LAUNCH ONLY" else "$position pane · This launch only",
+        )
+        if (destination?.workspace != null) {
+            val saved =
+                session!!.appProfile(app.component!!.packageName).orientation
+                    ?: AppOrientation.FOLLOW
+            orientationChoices(body, style!!, "phone-once", "Follow pane", saved) {
+                if (session!!.launchSelection(choice, app.component, it.code))
+                    settingsDialog!!.dismiss()
+            }
+            refreshMenu()
+            return
+        }
         for (i in 0..3) {
             val rotation = i
             settingAction(
@@ -1369,14 +1430,20 @@ open class MainActivity : Activity() {
         apps(pane, fromLayout)
     }
 
-    private fun apps(pane: Int, fromLayout: Boolean) {
+    private fun apps(pane: Int, fromLayout: Boolean, retained: LauncherControls? = null) {
         if (session == null) return
         pad!!.cancel()
         val all = ArrayList<AppCatalog.Entry?>()
         val filtered = ArrayList<AppCatalog.Entry?>()
-        val root = beginMenu("Open on monitor", "apps", false, { apps(pane, fromLayout) })
+        val launcher = retained ?: LauncherControls(session!!, this, pane, bound = fromLayout)
+        val root =
+            beginMenu(
+                launcher.title(),
+                "apps",
+                false,
+                { apps(pane, fromLayout, launcher.takeIf { it.bound }) },
+            )
         val owner = settingsDialog
-        val launcher = LauncherControls(session!!, this, pane)
         menuNavigation.current()!!.selectionValid = BooleanSupplier({ launcher.current() })
         launcher.addModes(root)
         val catalog = session!!.appCatalog
@@ -1407,12 +1474,7 @@ open class MainActivity : Activity() {
         search.setTag("phone-app-search")
         search.setHint("Search installed apps")
         root.addView(search, LinearLayout.LayoutParams(-1, -2))
-        val hint =
-            label(
-                if (session!!.splitEnabled()) "Choose Left/Right or Up/Down beside an app"
-                else "Tap to launch \u00b7 Hold for a one-time orientation",
-                12,
-            )
+        val hint = label(launcher.hint(), 12)
         hint.setTextColor(Color.LTGRAY)
         hint.setTag("phone-app-target")
         hint.setPadding(0, dp(10f), 0, dp(10f))
@@ -1441,38 +1503,34 @@ open class MainActivity : Activity() {
                     val app = filtered.get(p)
                     return launcher.appRow(
                         app!!,
-                        (if (
-                            session!!.prefs!!.contains("app." + app!!.component!!.getPackageName())
-                        )
-                            orientations!![
-                                session!!
-                                    .prefs!!
-                                    .getInt("app." + app!!.component!!.getPackageName(), 0)]
-                        else "Session orientation"),
+                        session!!.launchOrientationLabel(app.component!!, orientations!!),
                         Runnable({ owner!!.dismiss() }),
+                        { entry, destination ->
+                            appOrientation(
+                                entry,
+                                destination.pane,
+                                destination,
+                                launcher.takeIf { it.bound },
+                            )
+                        },
                     )
                 }
             }
         list.setAdapter(adapter)
         launcher.onChanged(Runnable({ adapter.notifyDataSetChanged() }))
         menuUpdaters.add(Runnable({ launcher.refresh() }))
-        menuUpdaters.add({
-            hint.setText(
-                if (session!!.busy) "Updating layout…"
-                else if (session!!.splitEnabled()) "Choose Left/Right or Up/Down beside an app"
-                else "Tap to launch · Hold for a one-time orientation"
-            )
-        })
+        menuUpdaters.add({ hint.text = launcher.hint() })
         list.setOnItemClickListener({ parent, view, p, id ->
             if (
-                (!session!!.splitEnabled() && launcher.launch(filtered.get(p)!!.component, null, 0))
+                (!launcher.bound &&
+                    !session!!.splitEnabled() &&
+                    launcher.launch(filtered.get(p)!!.component, null, 0))
             )
                 owner!!.dismiss()
         })
         list.setOnItemLongClickListener({ parent, view, p, id ->
-            if (session!!.splitEnabled()) return@setOnItemLongClickListener true
-            if (launcher.current())
-                appOrientation(filtered.get(p)!!, pane, { apps(pane, fromLayout) })
+            if (launcher.bound || session!!.splitEnabled()) return@setOnItemLongClickListener true
+            if (launcher.current()) appOrientation(filtered.get(p)!!, pane)
             else session!!.report("App destination changed. Choose its pane again.")
             true
         })
@@ -1527,7 +1585,8 @@ open class MainActivity : Activity() {
             })
         menuCleanup = Runnable {
             catalogCleanup.run()
-            launcher.close()
+            if (!launcher.bound || menuNavigation.current()?.page != "app-rotation")
+                launcher.close()
         }
         root.requestFocus()
     }
@@ -1661,6 +1720,10 @@ open class MainActivity : Activity() {
         private var anchorY: Float = 0.toFloat()
         private var fingers: Int = 0
         private var kind: Int = 0
+        private var scrollOwner: (() -> Boolean)? = null
+        private var scrollSwipe = false
+        private var gestureScrollSpeed = 0f
+        private var scrollSign = 1f
         private var multitouch: Boolean = false
         private var pinching: Boolean = false
         private var swiping: Boolean = false
@@ -1786,9 +1849,20 @@ open class MainActivity : Activity() {
             if ((pinching || swiping) && session != null) session!!.cancelPhoneInput()
             pinching = false
             swiping = false
+            scrollOwner = null
             fingers = 0
             kind = 0
             multitouch = true
+        }
+
+        private fun endSwipe() {
+            if (swiping) {
+                if (scrollOwner?.invoke() == true)
+                    session!!.touch(1, floatArrayOf(anchorX), floatArrayOf(anchorY))
+                else session!!.cancelPhoneInput()
+                swiping = false
+            }
+            scrollOwner = null
         }
 
         public override fun onTouchEvent(e: MotionEvent?): Boolean {
@@ -1829,6 +1903,7 @@ open class MainActivity : Activity() {
                     session!!.cancelPhoneInput()
                     swiping = false
                 }
+                scrollOwner = null
                 multitouch = true
                 fingers = e!!.getPointerCount()
                 session!!.log(
@@ -1900,11 +1975,18 @@ open class MainActivity : Activity() {
                             Math.hypot((x - startX).toDouble(), (y - startY).toDouble()) > dp(10f)
                         ) {
                             kind = 1
+                            scrollOwner = session!!.phoneScrollOwner()
+                            val profile = session!!.appProfile(session!!.activePackage.orEmpty())
+                            scrollSwipe = profile.swipe
+                            gestureScrollSpeed = profile.speed
+                            scrollSign =
+                                if (session!!.prefs!!.getBoolean("reverseScroll", false)) -1f
+                                else 1f
                             session!!.log(
                                 ("Gesture recognized: two-finger " +
-                                    (if (session!!.swipeScrolling()) "swipe" else "wheel scroll") +
+                                    (if (scrollSwipe) "swipe" else "wheel scroll") +
                                     " at " +
-                                    Math.round(session!!.scrollSpeed() * 100) +
+                                    Math.round(gestureScrollSpeed * 100) +
                                     "%")
                             )
                         }
@@ -1918,31 +2000,42 @@ open class MainActivity : Activity() {
                                     currentSpan) / Math.max(1f, startSpan))
                             pinch(MotionEvent.ACTION_MOVE)
                         } else if (kind == 1) {
-                            val direction =
-                                (if (session!!.prefs!!.getBoolean("reverseScroll", false)) -1
-                                    else 1)
-                                    .toFloat()
-                            if (session!!.swipeScrolling()) {
+                            val direction = scrollSign
+                            if (scrollOwner?.invoke() != true) {
+                                session!!.cancelPhoneInput()
+                                swiping = false
+                                kind = 3
+                            } else if (scrollSwipe) {
                                 if (!swiping) {
-                                    anchorX = session!!.cx
-                                    anchorY = session!!.cy
+                                    val start = session!!.phoneSwipeAnchor()
+                                    if (start == null) {
+                                        kind = 3
+                                        return true
+                                    }
+                                    anchorX = start.first
+                                    anchorY = start.second
                                     session!!.touch(0, floatArrayOf(anchorX), floatArrayOf(anchorY))
                                     swiping = true
                                 }
                                 anchorX =
                                     Geometry.clamp(
-                                        (anchorX + (dx * 2f * direction * session!!.scrollSpeed())),
+                                        (anchorX + (dx * 2f * direction * gestureScrollSpeed)),
                                         1f,
                                         (session!!.width() - 2).toFloat(),
                                     )
                                 anchorY =
                                     Geometry.clamp(
-                                        (anchorY + (dy * 2f * direction * session!!.scrollSpeed())),
+                                        (anchorY + (dy * 2f * direction * gestureScrollSpeed)),
                                         1f,
                                         (session!!.height() - 2).toFloat(),
                                     )
                                 session!!.touch(2, floatArrayOf(anchorX), floatArrayOf(anchorY))
-                            } else session!!.wheel(-dx / 35 * direction, -dy / 35 * direction)
+                            } else
+                                session!!.wheelWithSpeed(
+                                    -dx / 35 * direction,
+                                    -dy / 35 * direction,
+                                    gestureScrollSpeed,
+                                )
                         }
                     }
                 }
@@ -1965,17 +2058,11 @@ open class MainActivity : Activity() {
                     fingers = 0
                 }
                 endPinch()
-                if (swiping) {
-                    session!!.touch(1, floatArrayOf(anchorX), floatArrayOf(anchorY))
-                    swiping = false
-                }
+                endSwipe()
                 fingers = 0
             } else if (action == MotionEvent.ACTION_UP) {
                 endPinch()
-                if (swiping) {
-                    session!!.touch(1, floatArrayOf(anchorX), floatArrayOf(anchorY))
-                    swiping = false
-                }
+                endSwipe()
                 if (!multitouch && total < dp(10f) && e!!.getEventTime() - down < 500) {
                     session!!.log("Gesture recognized: tap")
                     session!!.click()

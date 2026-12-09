@@ -8,6 +8,14 @@ class SplitLayout {
     @JvmField var selected: Int = 0
     @JvmField var maximized: Int = -1
     @JvmField var ratio: Float = .5f
+    private val orientations = Array(2) { AppOrientation.FOLLOW }
+
+    internal fun orientation(pane: Int): AppOrientation =
+        if (enabled) orientations[pane] else AppOrientation.FOLLOW
+
+    internal fun setOrientation(pane: Int, value: AppOrientation) {
+        orientations[pane] = value
+    }
 
     fun paneAtPosition(position: Int): Int {
         return if (swapped) 1 - position else position
@@ -27,6 +35,7 @@ class SplitLayout {
         value.selected = selected
         value.maximized = maximized
         value.ratio = ratio
+        orientations.copyInto(value.orientations)
         return value
     }
 
@@ -64,6 +73,9 @@ class SplitLayout {
         val visible = pane(pane, width, height, gap)
         return if (visible.width == 0) normal(pane, width, height, gap) else visible
     }
+
+    internal fun geometry(pane: Int, width: Int, height: Int, gap: Int): PaneGeometry =
+        PaneGeometry.fit(display(pane, width, height, gap), orientation(pane), width, height)
 
     fun hit(x: Float, y: Float, width: Int, height: Int, gap: Int): Int {
         for (i in 0..1) if (pane(i, width, height, gap).contains(x, y)) return i

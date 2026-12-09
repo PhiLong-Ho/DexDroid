@@ -18,6 +18,14 @@ new feature-local requirements. This backfill adds no app behavior or test resul
 
 ### User Story 1 - Point, scroll, zoom and go Back (Priority: P1)
 
+The phone and monitor Scrolling menus name the app whose wheel or swipe mode
+and speed they edit. A selection or app-owner change retires the old editor.
+Reopen Scrolling for the current target, including after returning to the same pane.
+
+The injected-contact cleanup scenario waits until the native fixture received
+DOWN and the intermediate pointer release before checking terminal CANCEL.
+The pending-contact scenario covers cancellation before native admission.
+
 Control the external desktop from a phone pad or monitor touch without competing contacts, duplicate
 navigation or delayed keyboard mirroring.
 
@@ -121,8 +129,10 @@ pointer and hardware text keys.
   contact arbitration.
 - **FR-011** (DX-INPUT-002): Monitor touch maps through rotation/Fit, preserves contact IDs and
   hides the pointer.
-- **FR-043** (DX-CURSOR-001): Automatic custom-pointer idle fading, immediate wake,
-  held-contact protection and stale-work cleanup; no native hardware-cursor policy.
+- **FR-043** (DX-CURSOR-001): Custom pointer draws a black arrow with white
+  outline and a precise tip. Pointer size is shared, previewed and saved on both
+  surfaces, independent of app DPI and Fit. Automatic idle fading, immediate wake,
+  held-contact protection and stale-work cleanup still apply.
 - **FR-029** (DX-FOCUS-001): Android 11 monitor contact owns arbitration while waiting for focus,
   cancels buffered events with shared input cancellation, and starts after focus settles without
   mid-contact focus loss or lost semantic tap.

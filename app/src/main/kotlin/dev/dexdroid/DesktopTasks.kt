@@ -283,7 +283,7 @@ constructor(private val display: Int, private val listener: Listener?) : AutoClo
         // controller task; never launch an Activity or trust an arbitrary task ID.
         @Throws(Exception::class)
         @JvmStatic
-        fun focusController(taskId: Int): Boolean {
+        fun focusController(taskId: Int, controllerReturnOptions: Bundle?): Boolean {
             if (android.os.Process.myUid() != 2000)
                 throw SecurityException("Controller return requires the authorized shell")
             val manager =
@@ -326,6 +326,11 @@ constructor(private val display: Int, private val listener: Listener?) : AutoClo
                         controller != ComponentName.unflattenFromString(names!![0]!!))
                 )
                     continue
+                if (controllerReturnOptions != null)
+                    android.util.Log.i(
+                        "DexDroid",
+                        "Android 11 controller return requested without animation",
+                    )
                 service
                     .getMethod(
                         "moveTaskToFront",
@@ -341,7 +346,10 @@ constructor(private val display: Int, private val listener: Listener?) : AutoClo
                         "com.android.shell",
                         taskId,
                         0,
-                        android.app.ActivityOptions.makeBasic()!!.setLaunchDisplayId(0)!!.toBundle(),
+                        controllerReturnOptions?.let { Bundle(it) }
+                            ?: android.app.ActivityOptions.makeBasic()!!
+                                .setLaunchDisplayId(0)!!
+                                .toBundle(),
                     )
                 awaitWindowTransactions()
                 return true

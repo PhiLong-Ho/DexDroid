@@ -5,6 +5,7 @@ import android.view.KeyEvent;
 import dev.dexdroid.IDesktopListener;
 import android.os.Bundle;
 import dev.dexdroid.IKeyboardPolicyListener;
+import dev.dexdroid.IMonitorTouchAdmission;
 interface IDeskService {
  int create(in Surface surface, int width, int height, int dpi, boolean nativeKeyboardFocus, IBinder owner, IDesktopListener listener);
  void resize(in Surface surface, int width, int height, int dpi);
@@ -26,4 +27,5 @@ interface IDeskService {
  Bundle workspaceTask(int display);
  void keyboardPolicy(int display, boolean enabled, long request, IKeyboardPolicyListener listener);
  Bundle phoneScreen(int command, int display, long lease, long deadline, IBinder owner, String expectedBoot, long expectedPhysical);
+ void relayMonitorTouch(int display, in MotionEvent event, IMonitorTouchAdmission admission);
 }

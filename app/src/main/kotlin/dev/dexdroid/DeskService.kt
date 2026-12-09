@@ -1,5 +1,6 @@
 package dev.dexdroid
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.hardware.display.*
 import android.os.*
@@ -67,6 +68,7 @@ open class DeskService : IDeskService.Stub() {
     @Volatile private var display: VirtualDisplay? = null
     @Volatile private var nativeIme: NativeImePolicy? = null
     @Volatile private var phonePower: PhoneScreenPower? = null
+    private var controllerReturnOptions: Bundle? = null
     private val phonePowerInit = Any()
 
     override fun phoneScreen(
@@ -149,6 +151,7 @@ open class DeskService : IDeskService.Stub() {
     private var desktopListener: IDesktopListener? = null
     private var inputPending: Boolean = false
     private var blockedContact: Boolean = false
+    private var admittedMonitorTouch: MotionEvent? = null
     private val blockedKeys: MutableSet<Long?> = LinkedHashSet<Long?>()
     private var protectionObserver: ProtectedWindowObserver? = null
     private var input: Any? = null
@@ -242,6 +245,12 @@ open class DeskService : IDeskService.Stub() {
             init()
             val id = display!!.getDisplay()!!.getDisplayId()
             if (javaClass == DeskService::class.java) {
+                // Retain the options across cleanup for the existing phone task request.
+                if (Build.VERSION.SDK_INT == Build.VERSION_CODES.R)
+                    controllerReturnOptions =
+                        ActivityOptions.makeCustomAnimation(context, 0, 0)
+                            .setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                            .toBundle()
                 synchronized(phonePowerInit) {
                     phonePower?.closeFirst()
                     phonePower = PhoneScreenPower(context) { display?.display?.displayId ?: -1 }
@@ -435,8 +444,16 @@ open class DeskService : IDeskService.Stub() {
         }
     }
 
+    public override fun relayTouch(id: Int, event: MotionEvent?) =
+        relayMonitorTouch(id, event, null)
+
     @Synchronized
-    public override fun relayTouch(id: Int, event: MotionEvent?) {
+    public override fun relayMonitorTouch(
+        id: Int,
+        event: MotionEvent?,
+        admission: IMonitorTouchAdmission?,
+    ) {
+        var cancellation: MotionEvent? = null
         try {
             check(id)
             init()
@@ -447,14 +464,61 @@ open class DeskService : IDeskService.Stub() {
                     !event!!.isFromSource(InputDevice.SOURCE_TOUCHSCREEN))
             )
                 throw IllegalArgumentException("Invalid monitor touch")
+            val action = event!!.actionMasked
+            val legacy = legacyInput
+            var dispatchAction = action
             setId!!.invoke(event, id)
-            if ((!(inject!!.invoke(input, event, 0) as Boolean))!!)
+            if (legacy != null) {
+                if (action == MotionEvent.ACTION_DOWN) {
+                    replaceMonitorTouch(null)
+                    if (!legacy.readyForTouch(event.downTime)) return
+                } else if (admittedMonitorTouch?.downTime != event.downTime) return
+                if (action != MotionEvent.ACTION_CANCEL) {
+                    // This memory-only authorization is the dispatch decision for this event.
+                    val current =
+                        try {
+                            admission?.isCurrent() == true
+                        } catch (_: RemoteException) {
+                            false
+                        }
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        if (
+                            !current ||
+                                SystemClock.uptimeMillis() - event.downTime !in
+                                    0 until MonitorTouchReadback.CONTACT_BUDGET_MS
+                        )
+                            return
+                    } else if (!current) dispatchAction = MotionEvent.ACTION_CANCEL
+                }
+                if (dispatchAction == MotionEvent.ACTION_CANCEL) {
+                    cancellation = admittedMonitorTouch
+                    admittedMonitorTouch = null
+                    cancellation!!.action = MotionEvent.ACTION_CANCEL
+                    setId!!.invoke(cancellation, id)
+                } else if (dispatchAction == MotionEvent.ACTION_UP) {
+                    replaceMonitorTouch(null)
+                }
+            }
+            val dispatched = cancellation ?: event
+            if ((!(inject!!.invoke(input, dispatched, 0) as Boolean))!!)
                 throw IllegalStateException("Monitor touch injection rejected")
+            if (
+                legacy != null &&
+                    dispatchAction != MotionEvent.ACTION_CANCEL &&
+                    dispatchAction != MotionEvent.ACTION_UP
+            )
+                replaceMonitorTouch(event.remainingMonitorContacts())
         } catch (e: Throwable) {
             throw IllegalStateException(e)
         } finally {
+            cancellation?.recycle()
             if (event != null) event!!.recycle()
         }
+    }
+
+    private fun replaceMonitorTouch(next: MotionEvent?) {
+        admittedMonitorTouch?.recycle()
+        admittedMonitorTouch = next
     }
 
     @Throws(Exception::class)
@@ -797,7 +861,7 @@ open class DeskService : IDeskService.Stub() {
         if (display != null)
             throw IllegalStateException("Desktop restarted before controller return")
         try {
-            return DesktopTasks.focusController(taskId)
+            return DesktopTasks.focusController(taskId, controllerReturnOptions)
         } catch (error: Exception) {
             throw IllegalStateException("Controller focus return failed: " + error!!, error)
         }
@@ -820,6 +884,7 @@ open class DeskService : IDeskService.Stub() {
         modernInput = null
         desktopListener = null
         blockedContact = false
+        replaceMonitorTouch(null)
         inputPending = blockedContact
         blockedKeys.clear()
         if (protectionObserver != null) {

@@ -44,14 +44,15 @@ receive input independently; opening a private reader child keeps the other app 
    If Android resumes an older task in that pane, it remains visible and becomes
    the current app for controls/settings; the other pane is unaffected.
 6. **Given** single view, **When** Layout opens, **Then** it offers one Open app
-   target and the split toggle, with irrelevant split controls hidden.
+   target and the same mode selector as Apps, with split-only controls hidden.
 7. **Given** split view, **When** Layout opens, **Then** two
    Open left/right or Open up/down targets match the current direction and position;
-   tapping one opens its picker directly, with destination feedback only while a
-   split launch action is pressed.
+   tapping one opens its named picker directly. That picker has one row action
+   per app and no second destination choice. A destination highlights during a press
+   or while its one-time orientation chooser is open.
 8. **Given** a split launch action, **When** I press it, **Then** only its spatial destination
-   highlights; release/drag cancellation, replacement, layout change or Stop clears
-   the highlight. Selection launches into the captured
+   highlights. A short-press release, drag cancellation, chooser dismissal,
+   replacement, layout change or Stop clears the highlight. Selection launches into the captured
    pane; an obsolete picker cannot launch into a replacement session.
 9. **Given** either main Apps action, **When** I open it, **Then** the shared launcher
    directly offers Single / Left-right / Up-down and a single searchable app list.
@@ -76,6 +77,17 @@ receive input independently; opening a private reader child keeps the other app 
     fullscreen and the app launches after successful resize. Merely pressing or
     cancelling does not resize/select; Stop or failed resize discards pending launch.
 
+13. **Given** two visible apps, **When** I select an app in Rotate, **Then** only
+    that pane adopts the orientation. The other app keeps its task, display,
+    bounds and input. Touch inside the fitted app follows its displayed content.
+14. **Given** a split app destination, **When** I hold it or use its accessible
+    long-click or Shift+Enter action, **Then** the chooser names the app and pane.
+    Up preserves the search and position. Dismissing clears the preview.
+    A confirmed choice applies to that launch.
+15. **Given** an installed app, **When** I select it in App settings, **Then** I
+    can save or reset launch orientation and scrolling with the desktop stopped
+    or while another app is active. Changes apply to the next app launch or scroll.
+
 ### User Story 2 - Use my normal input devices (Priority: P1)
 
 Use the monitor touchscreen, phone touchpad and Bluetooth/USB keyboard and mouse
@@ -94,12 +106,17 @@ checks with separate physical keyboard review. A synthetic failure stays visible
    monitor owns the sequence and touch hides the phone-generated cursor.
 3. **Given** a keyboard/mouse event received by the controller host, **When** it
    is forwarded, **Then** source, buttons, modifiers and repeats are retained.
-4. **Given** phone touchpad or gesture input starts on the divider, **When** I
+4. **Given** a direct phone divider interaction starts, **When** I
    release or cancel, **Then** its resize completes or cancels and phone input
    remains usable. Physical takeover cancels that phone preview without committing it.
 5. **Given** a monitor menu or physical contact/focus wait, **When** a mouse or
    touchpad sends input through the phone controller, **Then** the menu receives
    its pointer/wheel stream or physical ownership blocks it, without app click-through.
+6. **Given** the pointer rests over a different pane, **When** I use two-finger
+   scroll from the phone, **Then** the selected app receives its own Swipe or
+   Wheel mode and speed even when independently rotated. Scroll input starting
+   in the selected pane's own fitted bar is ignored. A selection change
+   cancels the held gesture, even if selection returns before the next event.
 
 ### User Story 3 - Keep my desktop usable (Priority: P1)
 
@@ -141,6 +158,21 @@ controller background/reopen; empty pane; Stop and fresh session with zero old d
 9. **Given** an in-place launcher mode change, **When** it settles, **Then** mode
    names and app labels/icons remain readable in the captured frame, with spatial
    actions matching the resulting direction.
+10. **Given** two apps with temporary orientations, **When** an app's departure
+    is reported while Close or another display operation is still busy,
+    **Then** the departed app's pane returns to Follow pane after that operation
+    settles, even if the final task observation repeats the first one. The other
+    app retains its task, display and orientation.
+11. **Given** a pane resize is in progress, **When** I try to preview a screen
+    configuration or named monitor profile, **Then** the preview does not enter
+    confirmation and remains available after the resize completes.
+12. **Given** a rotation resize is pending or a prepared launch has not yet been
+    submitted, **When** the target pane
+    is confirmed empty and the same package reappears before completion,
+    **Then** the old operation cannot apply its orientation or launch an app in
+    that pane. This includes the interval after the prepared geometry commits
+    and while the request waits for input. Same-package child navigation keeps
+    the pending operation valid.
 
 ### Edge Cases
 
@@ -148,7 +180,10 @@ controller background/reopen; empty pane; Stop and fresh session with zero old d
 - Rejected apps/secondary-display restrictions do not clear the other pane.
 - Native app recreation on resize remains app-controlled; Android saved state is
   respected, but arbitrary third-party unsaved state cannot be guaranteed.
-- Both panes use workspace rotation. Per-window independent rotation is deferred.
+- Whole-monitor rotation applies to the workspace. A visible app can fill its
+  pane or use fitted landscape, portrait or either flipped variant. That temporary
+  choice follows its logical app through layout changes and ends when the app is
+  replaced, the pane empties or Split ends.
 - Split changes are blocked during resolution confirmation and active reconfiguration.
 - Protected content remains protected; its compact Help notice never obscures another pane.
 - Selection is readable in status/menu values without a focus outline over either

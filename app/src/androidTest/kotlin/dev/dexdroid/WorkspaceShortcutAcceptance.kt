@@ -117,7 +117,12 @@ internal class WorkspaceShortcutAcceptance(private val runner: Instrumentation) 
 
     private fun stable() =
         await("workspace desktop stable") {
-            read { session.id >= 0 && !session.busy && !session.awaitingConfirmation() }
+            read {
+                session.id >= 0 &&
+                    !session.busy &&
+                    session.split?.paneChanging() != true &&
+                    !session.awaitingConfirmation()
+            }
         }
 
     private fun shell(): MonitorShell {
@@ -223,21 +228,28 @@ internal class WorkspaceShortcutAcceptance(private val runner: Instrumentation) 
         return read { session.workspaceShortcut.saved!! }
     }
 
-    private fun activate() {
+    private fun activate() =
+        restoreFrom("private shortcut entry") {
+            main {
+                phone.controllerMenu()?.dismiss()
+                runner.targetContext.startActivity(
+                    Intent(runner.targetContext, WorkspaceShortcutActivity::class.java)
+                        .setAction(WorkspaceShortcut.RESTORE)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    ActivityOptions.makeBasic()
+                        .setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                        .toBundle(),
+                )
+            }
+        }
+
+    private fun restoreFrom(source: String, trigger: () -> Unit) {
         val started = SystemClock.uptimeMillis()
         val prior = read { session.workspaceShortcut.activationGuard() }
-        main {
-            phone.controllerMenu()?.dismiss()
-            runner.targetContext.startActivity(
-                Intent(runner.targetContext, WorkspaceShortcutActivity::class.java)
-                    .setAction(WorkspaceShortcut.RESTORE)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle(),
-            )
-        }
+        trigger()
         try {
-            await("private shortcut entry delivers a fresh activation") { !prior() }
-            await("private shortcut entry completes ordered restoration") {
+            await("$source delivers a fresh activation") { !prior() }
+            await("$source completes ordered restoration") {
                 read { !session.workspaceShortcut.active }
             }
             main {
@@ -257,6 +269,58 @@ internal class WorkspaceShortcutAcceptance(private val runner: Instrumentation) 
         )
         phone = startPhone()
         stable()
+    }
+
+    private fun restoreFromSettings(monitor: Boolean) {
+        if (!monitor) {
+            openPhone()
+            restoreFrom("phone Settings Restore workspace") {
+                clickPhone("phone-workspace-restore")
+            }
+            main { phone.controllerMenu()?.dismiss() }
+            return
+        }
+        main {
+            phone.controllerMenu()?.dismiss()
+            shell().show("settings")
+        }
+        await("monitor Settings ready for restore") {
+            read { session.monitorShellPage() == "settings" && !session.monitorShellAnimating() }
+        }
+        main {
+            session
+                .monitorShellView()!!
+                .findViewWithTag<View>("monitor-workspace-shortcut")
+                .performClick()
+        }
+        await("monitor Restore workspace available") {
+            read {
+                session
+                    .monitorShellView()
+                    ?.findViewWithTag<View>("monitor-workspace-restore")
+                    ?.isEnabled == true && !session.monitorShellAnimating()
+            }
+        }
+        restoreFrom("monitor Settings Restore workspace") {
+            main {
+                val restore =
+                    session.monitorShellView()!!.findViewWithTag<View>("monitor-workspace-restore")
+                restore.requestRectangleOnScreen(
+                    android.graphics.Rect(0, 0, restore.width, restore.height),
+                    true,
+                )
+            }
+            runner.waitForIdleSync()
+            main {
+                val restore =
+                    session.monitorShellView()!!.findViewWithTag<View>("monitor-workspace-restore")
+                check(
+                    restore.isEnabled && restore.getGlobalVisibleRect(android.graphics.Rect()),
+                    "monitor Restore workspace is reachable",
+                )
+                restore.performClick()
+            }
+        }
     }
 
     private fun verify(saved: WorkspaceSnapshot, requestedRotation: Int = saved.rotation) {
@@ -279,6 +343,13 @@ internal class WorkspaceShortcutAcceptance(private val runner: Instrumentation) 
             if (saved.split) {
                 val actual = session.split!!.state()
                 val expected = saved.layout()
+                for (pane in 0..1) {
+                    check(
+                        actual.orientation(pane) ==
+                            (saved.app(pane)?.orientation ?: AppOrientation.FOLLOW),
+                        "saved orientation restored to logical pane $pane",
+                    )
+                }
                 check(
                     actual.vertical == expected.vertical &&
                         actual.swapped == expected.swapped &&
@@ -1003,6 +1074,10 @@ internal class WorkspaceShortcutAcceptance(private val runner: Instrumentation) 
                     !phoneRoot().findViewWithTag<View>("phone-workspace-pin").isEnabled,
                     "pin disabled without saved workspace",
                 )
+                check(
+                    !phoneRoot().findViewWithTag<View>("phone-workspace-restore").isEnabled,
+                    "Restore workspace disabled without saved workspace",
+                )
             }
             shot("phone-empty")
             val settings =
@@ -1050,6 +1125,27 @@ internal class WorkspaceShortcutAcceptance(private val runner: Instrumentation) 
                     stable()
                 }
                 launch(settings, 1)
+                if (rotation == 0 || rotation == 1) {
+                    main {
+                        val app = session.split!!.componentAt(0)!!
+                        val orientation =
+                            if (rotation == 0) AppOrientation.PORTRAIT
+                            else AppOrientation.LANDSCAPE_FLIPPED
+                        check(
+                            session.split!!.rotateApp(0, app, orientation),
+                            "capture a different aspect and orientation for pane 0",
+                        )
+                    }
+                    stable()
+                    main {
+                        val app = session.split!!.componentAt(1)!!
+                        check(
+                            session.split!!.rotateApp(1, app, AppOrientation.PORTRAIT_FLIPPED),
+                            "capture pane 1 orientation",
+                        )
+                    }
+                    stable()
+                }
                 main { session.split!!.ratio(.6f) }
                 stable()
                 if (read { session.split!!.state().swapped != (rotation % 2 == 1) }) {
@@ -1069,6 +1165,18 @@ internal class WorkspaceShortcutAcceptance(private val runner: Instrumentation) 
                     }
                 }
                 val split = save()
+                if (rotation == 0 || rotation == 1) {
+                    check(
+                        split.first?.orientation ==
+                            if (rotation == 0) AppOrientation.PORTRAIT
+                            else AppOrientation.LANDSCAPE_FLIPPED,
+                        "saved fixture orientation survives canonical launcher lookup",
+                    )
+                    check(
+                        split.second?.orientation == AppOrientation.PORTRAIT_FLIPPED,
+                        "save retains the other app choice",
+                    )
+                }
                 main {
                     check(
                         split.rotation == rotation,
@@ -1087,7 +1195,11 @@ internal class WorkspaceShortcutAcceptance(private val runner: Instrumentation) 
                         "private child canonicalizes to fixture launcher",
                     )
                 }
-                activate()
+                when (rotation) {
+                    1 -> restoreFromSettings(monitor = false)
+                    2 -> restoreFromSettings(monitor = true)
+                    else -> activate()
+                }
                 verify(split, rotation)
                 touchFixture(0)
                 openPhone()
@@ -1211,7 +1323,11 @@ internal class WorkspaceShortcutAcceptance(private val runner: Instrumentation) 
             }
             main { session.ensureDesktop() }
             stable()
+            phone = startPhone()
             openPhone()
+            await("phone workspace dialog focused before Clear") {
+                read { phone.controllerMenu()?.window?.decorView?.hasWindowFocus() == true }
+            }
             clickPhone("phone-workspace-clear")
             main {
                 check(

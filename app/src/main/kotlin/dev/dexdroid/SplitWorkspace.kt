@@ -7,6 +7,7 @@ import android.view.*
 import android.widget.*
 import java.util.*
 import java.util.concurrent.*
+import java.util.concurrent.atomic.AtomicLongArray
 import java.util.function.Consumer
 import rikka.shizuku.Shizuku
 
@@ -29,6 +30,10 @@ class SplitWorkspace(
         ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue<Runnable?>(64))
     private val apps: Array<ComponentName?> = arrayOfNulls<ComponentName?>(2)
     private val packages: Array<String?>? = arrayOf<String?>("", "")
+    private val appOwnerGenerations = AtomicLongArray(2)
+    internal var selectionGeneration = 0L
+        private set
+
     private val occupied: BooleanArray = BooleanArray(2)
     private val occupancyKnown = booleanArrayOf(false, false)
     private val protectedPane: BooleanArray = BooleanArray(2)
@@ -40,6 +45,12 @@ class SplitWorkspace(
     private val connection: ServiceConnection?
     private var layout: SplitLayout? = SplitLayout()
     private var previous: SplitLayout? = null
+
+    private class PaneResize(val pane: Int, val old: SplitLayout)
+
+    @Volatile private var paneResize: PaneResize? = null
+    private val orientationOwners = arrayOfNulls<String>(2)
+    private val sizedTextures = arrayOfNulls<Pair<Int, Int>>(2)
     private var secondBridge: IDeskService? = null
     @Volatile private var secondId: Int = -1
 
@@ -234,11 +245,15 @@ class SplitWorkspace(
     }
 
     fun state(): SplitLayout {
-        return layout!!.copy()
+        return (paneResize?.old ?: layout!!).copy()
     }
 
     internal fun readyForWorkspace(): Boolean =
-        current() && secondId >= 0 && !session!!.busy && !inputPending.any { it }
+        current() &&
+            secondId >= 0 &&
+            !session!!.busy &&
+            paneResize == null &&
+            !inputPending.any { it }
 
     internal fun workspaceSnapshot(rotation: Int): WorkspaceSnapshot? {
         if (
@@ -252,7 +267,11 @@ class SplitWorkspace(
         fun app(pane: Int): WorkspaceSnapshot.App? {
             if (!occupied[pane]) return null
             val component = apps[pane] ?: return null
-            return WorkspaceSnapshot.App(component.flattenToString(), component.packageName)
+            return WorkspaceSnapshot.App(
+                component.flattenToString(),
+                component.packageName,
+                layout!!.orientation(pane),
+            )
         }
         if ((occupied[0] && apps[0] == null) || (occupied[1] && apps[1] == null) || !anyApp())
             return null
@@ -282,7 +301,10 @@ class SplitWorkspace(
         session!!.cancelAppSelection()
         cancelInput()
         previous = layout!!.copy()
-        layout = next.copy()
+        layout =
+            next.copy().also { updated ->
+                for (pane in 0..1) updated.setOrientation(pane, previous!!.orientation(pane))
+            }
         session!!.reconfigureWorkspace(done)
     }
 
@@ -309,6 +331,26 @@ class SplitWorkspace(
     fun selectedComponent(): ComponentName? {
         return apps[layout!!.selected]
     }
+
+    internal fun componentAt(pane: Int): ComponentName? = apps[pane]?.takeIf { occupied[pane] }
+
+    internal fun appOwnerGeneration(pane: Int): Long = appOwnerGenerations.get(pane)
+
+    internal fun visibleApp(pane: Int): ComponentName? =
+        componentAt(pane)?.takeIf { state().maximized < 0 || state().maximized == pane }
+
+    internal fun orientationForPackage(pkg: String): AppOrientation? =
+        (0..1)
+            .firstOrNull { occupied[it] && packages!![it] == pkg }
+            ?.let { state().orientation(it) }
+
+    internal fun paneChanging(): Boolean = paneResize != null
+
+    internal fun panePosition(pane: Int): String =
+        layout!!
+            .openLabel(if (layout!!.swapped) 1 - pane else pane)
+            .removePrefix("Open ")
+            .replaceFirstChar { it.uppercase() }
 
     fun anyApp(): Boolean {
         return occupied[0] || occupied[1]
@@ -337,14 +379,14 @@ class SplitWorkspace(
     }
 
     fun summary(): String {
-        return ((if (layout!!.vertical) "Top/bottom" else "Left/right") +
-            " · " +
-            Math.round(layout!!.ratio * 100) +
-            ":" +
-            Math.round((1 - layout!!.ratio) * 100) +
-            " · Pane " +
-            (layout!!.selected + 1) +
-            (if (layout!!.maximized >= 0) " fullscreen" else ""))
+        val state = layout!!
+        val direction = if (state.vertical) "Up/down" else "Left/right"
+        val first = Math.round(state.ratio * 100)
+        val second = Math.round((1 - state.ratio) * 100)
+        val position = panePosition(state.selected)
+        val fullscreen =
+            if (state.maximized >= 0) " · ${panePosition(state.maximized)} fullscreen" else ""
+        return "$direction · $first:$second · $position selected$fullscreen"
     }
 
     @JvmOverloads
@@ -356,7 +398,7 @@ class SplitWorkspace(
         dpi: Int = session!!.dpi,
     ): SplitLayout.Box? {
         val value = if (old && previous != null) previous else layout
-        return value!!.display(pane, width, height, Math.max(1, Math.round(2 * dpi / 160f)))
+        return value!!.geometry(pane, width, height, Math.max(1, Math.round(2 * dpi / 160f))).box
     }
 
     private fun place(view: View, box: SplitLayout.Box) {
@@ -414,11 +456,15 @@ class SplitWorkspace(
             val texture = if (i == 0) primary else secondary
             if (stagedSurfaces != null) nativeBox = stagedSurfaces!![i]
             place(texture!!, nativeBox!!)
-            texture!!.setAlpha((if (visible.width > 0 && occupied[i]) 1 else 0).toFloat())
-            if (texture!!.getSurfaceTexture() != null)
-                texture!!
-                    .getSurfaceTexture()!!
-                    .setDefaultBufferSize(nativeBox!!.width, nativeBox!!.height)
+            texture.rotation = if (visibleLayout.orientation(i).flipped) 180f else 0f
+            texture.alpha =
+                if (visible.width > 0 && occupied[i] && paneResize?.pane != i) 1f else 0f
+            val size = nativeBox.width to nativeBox.height
+            val surface = texture.surfaceTexture
+            if (surface != null && sizedTextures[i] != size) {
+                surface.setDefaultBufferSize(size.first, size.second)
+                sizedTextures[i] = size
+            }
             place(decoration[i]!!, visible)
             // Stage decoration and canvas together with native textures, including rollback.
             place(empty[i]!!, SplitLayout.Box(0, 0, visible.width, visible.height))
@@ -437,7 +483,7 @@ class SplitWorkspace(
 
     fun select(pane: Int) {
         session!!.cancelWorkspaceRestore()
-        if (!current() || pane < 0 || pane > 1 || session!!.busy) return
+        if (!current() || pane < 0 || pane > 1 || session!!.busy || paneChanging()) return
         cancelPhone()
         cancelPhysical()
         if (layout!!.maximized >= 0 && layout!!.maximized != pane) {
@@ -452,7 +498,9 @@ class SplitWorkspace(
 
     private fun selectInternal(pane: Int) {
         if (pane < 0 || pane > 1) return
+        if (layout!!.selected != pane) selectionGeneration++
         layout!!.selected = pane
+        paneResize?.old?.selected = pane
         session!!.splitStateChanged()
         layoutViews()
     }
@@ -495,10 +543,11 @@ class SplitWorkspace(
         after: Runnable? = null,
         failed: Runnable? = null,
         forLaunch: Boolean = false,
+        restoring: Boolean = false,
     ) {
-        session!!.cancelWorkspaceRestore()
-        if (!forLaunch) session.retireLaunchFeedback()
-        if (!current() || session!!.busy || session!!.awaitingConfirmation()) {
+        if (!restoring) session!!.cancelWorkspaceRestore()
+        if (!forLaunch) session!!.retireLaunchFeedback()
+        if (!current() || session!!.busy || paneChanging() || session!!.awaitingConfirmation()) {
             session!!.report("Finish the current display change first")
             failed?.run()
             return
@@ -506,8 +555,167 @@ class SplitWorkspace(
         session!!.cancelAppSelection()
         cancelInput()
         previous = layout!!.copy()
+        if (layout!!.selected != next!!.selected) selectionGeneration++
         layout = next
         session!!.reconfigureSplit(after, failed)
+    }
+
+    /** Rotate the captured app, even when a different pane has input focus. */
+    internal fun rotateApp(
+        pane: Int,
+        expected: ComponentName,
+        orientation: AppOrientation,
+    ): Boolean {
+        if (visibleApp(pane)?.packageName != expected.packageName) return false
+        val owner = session!!
+        owner.cancelWorkspaceRestore()
+        val appOwner = appOwnerGeneration(pane)
+        return resizePane(pane, orientation, { appOwnerGeneration(pane) == appOwner }) { success ->
+            if (success) orientationOwners[pane] = expected.packageName
+            owner.report(
+                if (success) "${panePosition(pane)} app orientation · ${orientation.label}"
+                else "App orientation could not be changed"
+            )
+            reconcileOrientations()
+        }
+    }
+
+    private fun resizePane(
+        pane: Int,
+        orientation: AppOrientation,
+        commit: () -> Boolean,
+        done: (Boolean) -> Unit,
+    ): Boolean {
+        if (!current() || paneChanging() || session!!.busy || session.awaitingConfirmation())
+            return false
+        val old = layout!!.copy()
+        if (old.orientation(pane) == orientation) {
+            done(commit())
+            return true
+        }
+        val next = old.copy().also { it.setOrientation(pane, orientation) }
+        val bridge = bridge(pane) ?: return false
+        val texture = (if (pane == 0) primary else secondary) ?: return false
+        val producer = texture.surfaceTexture ?: return false
+        val display = displayId(pane)
+        if (display < 0) return false
+        val width = session.appWidth()
+        val height = session.appHeight()
+        val dpi = session.dpi
+        val dividerGap = gap()
+        val oldBox = old.geometry(pane, width, height, dividerGap).box
+        val newBox = next.geometry(pane, width, height, dividerGap).box
+        val nativeResize = oldBox.width != newBox.width || oldBox.height != newBox.height
+        val operation = PaneResize(pane, old)
+        cancelPaneInput(pane)
+        if (!current()) return false
+        paneResize = operation
+        previous = old
+        layout = next
+
+        fun owns(): Boolean = current() && paneResize === operation
+
+        fun finish(success: Boolean) {
+            if (!owns()) return
+            stagedSurfaces = null
+            stagedLayout = null
+            previous = null
+            paneResize = null
+            layout = if (success) next else old
+            layoutViews()
+            done(success)
+            session.notifyUi()
+        }
+
+        fun lost() {
+            if (!owns()) return
+            session.stopDesktop()
+            session.report("Pane resize could not be recovered. Restart desktop.")
+        }
+
+        fun resize(box: SplitLayout.Box) {
+            val surface = Surface(producer)
+            try {
+                bridge.resize(surface, box.width, box.height, dpi)
+            } finally {
+                surface.release()
+            }
+        }
+
+        fun rollback(repairProducer: Boolean) {
+            if (!owns()) return
+            afterSurfaceLayout(
+                width,
+                height,
+                dpi,
+                true,
+                {
+                    if (!repairProducer) finish(false)
+                    else
+                        session.desktopWork {
+                            if (owns()) {
+                                val repaired = runCatching { resize(oldBox) }.isSuccess
+                                main.post { if (repaired) finish(false) else lost() }
+                            }
+                        }
+                },
+                { lost() },
+                pane,
+            )
+        }
+
+        afterSurfaceLayout(
+            width,
+            height,
+            dpi,
+            false,
+            {
+                session.desktopWork {
+                    if (!owns()) return@desktopWork
+                    val resized =
+                        runCatching {
+                                fence()
+                                if (owns() && nativeResize) resize(newBox)
+                            }
+                            .isSuccess
+                    main.post {
+                        if (owns()) {
+                            if (resized && commit()) finish(true) else rollback(nativeResize)
+                        }
+                    }
+                }
+            },
+            { rollback(false) },
+            pane,
+        )
+        session.notifyUi()
+        return true
+    }
+
+    internal fun reconcileOrientations() {
+        if (!current() || paneChanging() || session!!.busy || session.awaitingConfirmation()) return
+        val pane =
+            (0..1).firstOrNull {
+                layout!!.orientation(it) != AppOrientation.FOLLOW &&
+                    orientationOwners[it] != packages!![it]
+            } ?: return
+
+        fun recover() {
+            if (!current()) return
+            session.stopDesktop()
+            session.report(
+                "Could not reset pane orientation after its app changed. Restart desktop."
+            )
+        }
+
+        val accepted =
+            resizePane(pane, AppOrientation.FOLLOW, { true }) { success ->
+                if (success) {
+                    orientationOwners[pane] = null
+                    reconcileOrientations()
+                } else recover()
+            }
+        if (!accepted) recover()
     }
 
     @Throws(Exception::class)
@@ -537,6 +745,7 @@ class SplitWorkspace(
         old: Boolean,
         ready: Runnable?,
         failed: Runnable?,
+        paneOnly: Int? = null,
     ) {
         if (cancelSurfaceLayout != null) cancelSurfaceLayout!!.run()
         val first = dimensions(0, width, height, old, dpi)
@@ -600,12 +809,14 @@ class SplitWorkspace(
                 }
                 cancel!!.run()
                 try {
-                    primary!!
-                        .getSurfaceTexture()!!
-                        .setDefaultBufferSize(first!!.width, first!!.height)
-                    secondary!!
-                        .getSurfaceTexture()!!
-                        .setDefaultBufferSize(second!!.width, second!!.height)
+                    if (paneOnly != 1)
+                        primary!!
+                            .getSurfaceTexture()!!
+                            .setDefaultBufferSize(first!!.width, first!!.height)
+                    if (paneOnly != 0)
+                        secondary!!
+                            .getSurfaceTexture()!!
+                            .setDefaultBufferSize(second!!.width, second!!.height)
                     ready!!.run()
                 } catch (unavailable: RuntimeException) {
                     failed!!.run()
@@ -655,20 +866,26 @@ class SplitWorkspace(
         val top = ComponentName.unflattenFromString(component!!)
         val changed = top != null && top != apps[pane]
         if (occupied[pane] == value && !changed) return
+        val previousPackage = packages!![pane]
         if (changed) {
-            if (top!!.getPackageName() != packages!![pane]) cancelKeys()
+            if (top!!.getPackageName() != packages!![pane]) cancelPaneInput(pane)
             apps[pane] = top
             packages!![pane] = top!!.getPackageName()
         }
         occupied[pane] = value
         if (!value) {
-            cancelInput()
+            cancelPaneInput(pane)
             apps[pane] = null
             packages!![pane] = ""
             protectedPane[pane] = false
         }
+        if (packages!![pane] != previousPackage) {
+            appOwnerGenerations.incrementAndGet(pane)
+            if (orientationOwners[pane] != packages!![pane]) orientationOwners[pane] = null
+        }
         session!!.splitStateChanged()
         layoutViews()
+        reconcileOrientations()
     }
 
     fun protection(pane: Int, state: Int) {
@@ -685,30 +902,54 @@ class SplitWorkspace(
         completed: ((String?) -> Unit)? = null,
         allowed: (() -> Boolean)? = null,
         discarded: (() -> Unit)? = null,
+        restoring: Boolean = false,
     ) {
-        session!!.cancelWorkspaceRestore()
-        if (!current() || session!!.busy || secondId < 0 || session!!.awaitingConfirmation()) {
-            session!!.report("Wait for split view to finish updating")
+        val owner = session!!
+        if (!restoring) owner.cancelWorkspaceRestore()
+        if (allowed?.invoke() == false) {
+            discarded?.invoke()
+            return
+        }
+        if (
+            !current() ||
+                owner.busy ||
+                paneChanging() ||
+                secondId < 0 ||
+                owner.awaitingConfirmation()
+        ) {
+            owner.report("Wait for split view to finish updating")
             completed?.invoke("Split workspace is not ready.")
             return
         }
+        val app = requireNotNull(component)
         val other = 1 - pane
-        if (component!!.getPackageName() == packages!![other] && occupied[other]) {
-            select(other)
-            session!!.report("App is already in pane " + (other + 1))
+        fun appIsInOtherPane(): Boolean {
+            if (app.packageName != packages!![other] || !occupied[other]) return false
+            if (!restoring) select(other)
+            owner.report("App is already in pane " + (other + 1))
             completed?.invoke("App is already in another pane.")
-            return
+            return true
+        }
+
+        if (appIsInOtherPane()) return
+        val outgoingOwner = appOwnerGeneration(pane)
+        val prepare = {
+            prepareLaunch(app, orientation, pane, outgoingOwner, completed, allowed, discarded)
         }
         if (layout!!.maximized >= 0 && layout!!.maximized != pane) {
             val next = layout!!.copy()
             next.maximized = pane
-            next.selected = next.maximized
+            next.selected = pane
             request(
                 next,
                 {
-                    if (current() && !session!!.busy && layout!!.maximized == pane)
-                        launch(component, orientation, pane, completed, allowed, discarded)
-                    else discarded?.invoke()
+                    when {
+                        !current() || allowed?.invoke() == false || layout!!.maximized != pane ->
+                            discarded?.invoke()
+                        appOwnerGeneration(pane) != outgoingOwner ->
+                            completed?.invoke("The destination changed. Try opening the app again.")
+                        else -> if (!appIsInOtherPane()) prepare()
+                    }
                 },
                 {
                     if (current() && allowed?.invoke() != false)
@@ -717,90 +958,177 @@ class SplitWorkspace(
                         )
                     else discarded?.invoke()
                 },
-                true,
+                forLaunch = true,
+                restoring = restoring,
             )
             return
         }
-        cancelInput()
+        prepare()
+    }
+
+    private fun prepareLaunch(
+        app: ComponentName,
+        orientation: Int?,
+        pane: Int,
+        outgoingOwner: Long,
+        completed: ((String?) -> Unit)?,
+        allowed: (() -> Boolean)?,
+        discarded: (() -> Unit)?,
+    ) {
+        val choice =
+            orientation?.let(AppOrientation::fromCode)
+                ?: session!!.appProfile(app.packageName).orientation
+                ?: AppOrientation.FOLLOW
+        val oldOrientation = layout!!.orientation(pane)
+        val oldOwner = orientationOwners[pane]
+        val accepted =
+            resizePane(
+                pane,
+                choice,
+                { allowed?.invoke() != false && appOwnerGeneration(pane) == outgoingOwner },
+            ) { ready ->
+                if (ready) {
+                    launchPrepared(
+                        app,
+                        pane,
+                        choice,
+                        oldOrientation,
+                        oldOwner,
+                        outgoingOwner,
+                        completed,
+                        allowed,
+                        discarded,
+                    )
+                } else if (allowed?.invoke() == false) {
+                    discarded?.invoke()
+                } else {
+                    completed?.invoke("The app orientation could not be applied.")
+                }
+                reconcileOrientations()
+            }
+        if (!accepted) completed?.invoke("The destination changed. Try opening the app again.")
+    }
+
+    private fun launchPrepared(
+        app: ComponentName,
+        pane: Int,
+        choice: AppOrientation,
+        oldOrientation: AppOrientation,
+        oldOwner: String?,
+        outgoingOwner: Long,
+        completed: ((String?) -> Unit)?,
+        allowed: (() -> Boolean)?,
+        discarded: (() -> Unit)?,
+    ) {
+        val owner = session!!
+        val target = bridge(pane) ?: return
+        val display = displayId(pane)
+        owner.busy = true
+        cancelPaneInput(pane)
         selectInternal(pane)
-        session!!.busy = true
-        session.notifyUi()
-        val target = bridge(pane)
-        val id = displayId(pane)
-        session!!.desktopWork({
-            try {
-                if (allowed?.invoke() == false) {
-                    main.post {
-                        if (current()) {
-                            session!!.busy = false
-                            session!!.notifyUi()
-                        }
-                        discarded?.invoke()
-                    }
-                    return@desktopWork
-                }
+        owner.desktopWork {
+            var retiredBeforeDispatch = false
+            var launchAttempted = false
+            val outcome = runCatching {
                 fence()
-                if (allowed?.invoke() == false) {
-                    main.post {
-                        if (current()) {
-                            session!!.busy = false
-                            session!!.notifyUi()
-                        }
-                        discarded?.invoke()
-                    }
-                    return@desktopWork
+                if (!current() || allowed?.invoke() == false) false
+                else if (appOwnerGeneration(pane) != outgoingOwner) {
+                    retiredBeforeDispatch = true
+                    false
+                } else {
+                    launchAttempted = true
+                    target.launch(display, app.flattenToString())
+                    true
                 }
-                target!!.launch(id, component!!.flattenToString())
-                main.post({
-                    if (!current()) {
-                        discarded?.invoke()
-                        return@post
-                    }
-                    if (allowed?.invoke() == false) {
-                        session!!.busy = false
-                        session!!.notifyUi()
-                        discarded?.invoke()
-                        return@post
-                    }
-                    apps[pane] = component
-                    packages!![pane] = component!!.getPackageName()
-                    occupied[pane] = true
-                    session!!.busy = false
-                    session!!.splitStateChanged()
-                    layoutViews()
-                    session!!.report(
-                        ("Opened app in pane " +
-                            (pane + 1) +
-                            (if (orientation != null) ". Split view uses workspace orientation."
-                            else ""))
+            }
+            val observed =
+                if (launchAttempted) runCatching { target.workspaceTask(display) }.getOrNull()
+                else null
+            main.post {
+                if (!current() || bridge(pane) !== target || displayId(pane) != display) {
+                    discarded?.invoke()
+                    return@post
+                }
+                val completedLaunch = outcome.getOrDefault(false) && allowed?.invoke() != false
+                val known =
+                    observed?.containsKey("occupied") == true && observed.getString("error") == ""
+                val top =
+                    if (known && observed!!.getBoolean("occupied")) {
+                        ComponentName.unflattenFromString(observed.getString("component", ""))
+                    } else null
+                if (completedLaunch && top?.packageName == app.packageName) {
+                    orientationOwners[pane] = app.packageName
+                    occupancy(pane, true, top.flattenToString(), "")
+                    owner.busy = false
+                    owner.report(
+                        "Opened " +
+                            (owner.appCatalog?.label(app) ?: app.packageName) +
+                            " · " +
+                            panePosition(pane)
                     )
                     completed?.invoke(null)
-                })
-            } catch (error: Exception) {
-                main.post({
-                    if (current()) {
-                        session!!.busy = false
-                        if (allowed?.invoke() == false) {
-                            session!!.notifyUi()
-                            discarded?.invoke()
-                            return@post
+                    reconcileOrientations()
+                    owner.notifyUi()
+                    return@post
+                }
+
+                if (known) occupancy(pane, top != null, top?.flattenToString().orEmpty(), "")
+                owner.busy = false
+                if (!known && launchAttempted && choice != oldOrientation) {
+                    owner.stopDesktop()
+                    owner.report("The app could not be confirmed after resizing. Restart desktop.")
+                    return@post
+                }
+                val originalAppStillOwnsOrientation =
+                    !retiredBeforeDispatch &&
+                        appOwnerGeneration(pane) == outgoingOwner &&
+                        orientationOwners[pane] == oldOwner
+                val restore =
+                    if (originalAppStillOwnsOrientation) oldOrientation else AppOrientation.FOLLOW
+                if (
+                    !resizePane(pane, restore, { true }) { restored ->
+                        if (restored) {
+                            orientationOwners[pane] =
+                                if (
+                                    originalAppStillOwnsOrientation &&
+                                        appOwnerGeneration(pane) == outgoingOwner
+                                )
+                                    oldOwner
+                                else null
+                            reconcileOrientations()
+                            if (allowed?.invoke() == false) discarded?.invoke()
+                            else
+                                completed?.invoke(
+                                    if (retiredBeforeDispatch)
+                                        "The destination changed. Try opening the app again."
+                                    else
+                                        "App launch failed in " +
+                                            panePosition(pane) +
+                                            ". Check the app and retry."
+                                )
+                        } else {
+                            owner.stopDesktop()
+                            owner.report(
+                                "Could not recover the pane after launch failed. Restart desktop."
+                            )
                         }
-                        session!!.report("App launch failed: " + error!!.message)
-                        completed?.invoke(
-                            "App launch failed in pane ${pane + 1}. Check the app and retry."
-                        )
-                    } else discarded?.invoke()
-                })
+                    }
+                ) {
+                    owner.stopDesktop()
+                    owner.report("Could not recover the pane after launch failed. Restart desktop.")
+                }
+                owner.notifyUi()
             }
-        })
+        }
     }
 
     fun closeApp() {
         session!!.cancelWorkspaceRestore()
-        if (!current() || session!!.busy || session!!.awaitingConfirmation()) return
-        cancelInput()
-        session!!.busy = true
+        if (!current() || session!!.busy || paneChanging() || session!!.awaitingConfirmation())
+            return
         val pane = layout!!.selected
+        cancelPaneInput(pane)
+        session!!.busy = true
         val id = displayId(pane)
         val target = bridge(pane)
         session!!.desktopWork({
@@ -809,9 +1137,10 @@ class SplitWorkspace(
                 target!!.closeApps(id)
                 main.post({
                     if (current()) {
-                        session!!.busy = false
                         occupancy(pane, false, "")
+                        session!!.busy = false
                         session!!.report("Pane " + (pane + 1) + " closed. Choose Apps.")
+                        reconcileOrientations()
                     }
                 })
             } catch (error: Exception) {
@@ -819,6 +1148,7 @@ class SplitWorkspace(
                     if (current()) {
                         session!!.busy = false
                         session!!.report("Close failed: " + error!!.message)
+                        reconcileOrientations()
                     }
                 })
             }
@@ -943,6 +1273,7 @@ class SplitWorkspace(
         if (held == null && event!!.getAction() == KeyEvent.ACTION_UP) return true
         val pane = if (held == null) layout!!.selected else held!!.pane
         if (!occupied[pane]) return false
+        if (paneResize?.pane == pane) return true
         if (event!!.getAction() == KeyEvent.ACTION_DOWN) {
             cancelledKeys.remove(key)
             if (keys.size >= 64 && held == null) {
@@ -958,7 +1289,7 @@ class SplitWorkspace(
 
     fun keyCode(code: Int) {
         val pane = layout!!.selected
-        if (!occupied[pane]) return
+        if (!occupied[pane] || paneResize?.pane == pane) return
         val now = SystemClock.uptimeMillis()
         for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) sendKey(
             pane,
@@ -1088,19 +1419,73 @@ class SplitWorkspace(
         event!!.recycle()
     }
 
-    fun wheel(horizontal: Float, vertical: Float) {
+    fun wheel(horizontal: Float, vertical: Float, speed: Float = session!!.scrollSpeed()) {
         if (!current() || session!!.busy || physicalActive()) return
         val pane = layout!!.selected
-        if (!occupied[pane]) return
-        val box = layout!!.pane(pane, session!!.appWidth(), session!!.appHeight(), gap())
-        val x = Geometry.clamp(session!!.cx - box.x, 0f, (box.width - 1).toFloat())
-        val y = Geometry.clamp(session!!.cy - box.y, 0f, (box.height - 1).toFloat())
-        val speed = session!!.scrollSpeed()
-        sendMotion(pane, InputEvents.wheel(x, y, horizontal * speed, vertical * speed)!!)
+        val (anchorX, anchorY) = selectedScrollAnchor(session.cx, session.cy) ?: return
+        val geometry = paneGeometry(pane)
+        val box = geometry.box
+        val (x, y) = geometry.point(anchorX, anchorY)
+        sendMotion(
+            pane,
+            InputEvents.wheel(
+                Geometry.clamp(x, 0f, (box.width - 1).toFloat()),
+                Geometry.clamp(y, 0f, (box.height - 1).toFloat()),
+                horizontal * speed,
+                vertical * speed,
+            )!!,
+        )
+    }
+
+    internal fun selectedScrollOwner(): () -> Boolean {
+        val pane = selected()
+        val owner = appOwnerGeneration(pane)
+        val selection = selectionGeneration
+        return {
+            current() && selectionGeneration == selection && appOwnerGeneration(pane) == owner
+        }
+    }
+
+    internal fun selectedScrollAnchor(x: Float, y: Float): Pair<Float, Float>? {
+        val pane = selected()
+        val width = session!!.appWidth()
+        val height = session.appHeight()
+        if (visibleApp(pane) == null || paneResize?.pane == pane || !insideAppViewport(x, y))
+            return null
+        val target = layout!!.hit(x, y, width, height, gap())
+        val content = paneGeometry(pane).box
+        if (target == pane) {
+            if (!content.contains(x, y)) return null
+            if (!dividerHit(x, y, width, height)) return x to y
+        }
+        return (content.x + content.width / 2f) to (content.y + content.height / 2f)
+    }
+
+    private fun paneGeometry(pane: Int): PaneGeometry =
+        layout!!.geometry(pane, session!!.appWidth(), session.appHeight(), gap())
+
+    private fun mapToPane(event: MotionEvent, geometry: PaneGeometry): MotionEvent {
+        val local = MotionEvent.obtain(event)
+        val box = geometry.box
+        if (geometry.flipped) {
+            val matrix = Matrix()
+            val (x, y) = geometry.point(0f, 0f)
+            matrix.setScale(-1f, -1f)
+            matrix.postTranslate(x, y)
+            local.transform(matrix)
+        } else {
+            local.offsetLocation(-box.x.toFloat(), -box.y.toFloat())
+        }
+        return local
     }
 
     private fun insideAppViewport(x: Float, y: Float): Boolean =
         x >= 0f && y >= 0f && x < session!!.appWidth() && y < session!!.appHeight()
+
+    private fun dividerHit(x: Float, y: Float, width: Int, height: Int): Boolean {
+        val grab = Math.max(gap(), Math.round(12 * session!!.dpi / 160f))
+        return layout!!.dividerGrab(width, height, gap(), grab).contains(x, y)
+    }
 
     private fun route(event: MotionEvent, phone: Boolean) {
         val action = event.getActionMasked()
@@ -1119,18 +1504,23 @@ class SplitWorkspace(
                 cancelPhone()
                 session!!.hideMonitorPointer()
             }
-            val grab = Math.max(gap(), Math.round(12 * session!!.dpi / 160f))
-            val hit =
-                if (layout!!.dividerGrab(w, h, gap(), grab).contains(event.getX(), event.getY())) -1
-                else layout!!.hit(event.getX(), event.getY(), w, h, gap())
+            val divider = dividerHit(event.x, event.y, w, h)
+            val hit = if (divider) -1 else layout!!.hit(event.x, event.y, w, h, gap())
             if (hit < 0) {
-                if (layout!!.dividerGrab(w, h, gap(), grab).contains(event.getX(), event.getY())) {
+                if (divider) {
                     dividerHeld = true
                     dividerPhone = phone
                     dividerPreview = layout!!.ratio
                 }
                 return
             }
+            if (paneResize?.pane == hit) return
+            if (
+                occupied[hit] &&
+                    layout!!.orientation(hit) != AppOrientation.FOLLOW &&
+                    !paneGeometry(hit).box.contains(event.x, event.y)
+            )
+                return
             selectInternal(hit)
             if (!occupied[hit]) {
                 uiPane = hit
@@ -1180,7 +1570,18 @@ class SplitWorkspace(
                 action == MotionEvent.ACTION_HOVER_EXIT ||
                 action == MotionEvent.ACTION_SCROLL)
         if (pane < 0 && hover) pane = layout!!.hit(event.getX(), event.getY(), w, h, gap())
-        if (pane < 0 || !occupied[pane]) return
+        if (pane < 0 || !occupied[pane] || paneResize?.pane == pane) return
+        val geometry = paneGeometry(pane)
+        if (
+            action != MotionEvent.ACTION_CANCEL &&
+                layout!!.orientation(pane) != AppOrientation.FOLLOW &&
+                (0 until event.pointerCount).any {
+                    !geometry.box.contains(event.getX(it), event.getY(it))
+                }
+        ) {
+            if (!hover) cancelContact(phone)
+            return
+        }
         if (!hover && action != MotionEvent.ACTION_MOVE)
             session!!.log(
                 ("Split contact: pane " +
@@ -1191,10 +1592,12 @@ class SplitWorkspace(
                     event.getPointerCount())
             )
         if (action == MotionEvent.ACTION_SCROLL) selectInternal(pane)
-        val box = layout!!.pane(pane, w, h, gap())
-        val local = MotionEvent.obtain(event)
-        local!!.offsetLocation((-box.x).toFloat(), (-box.y).toFloat())
-        sendMotion(pane, local!!)
+        val local = mapToPane(event, geometry)
+        val held =
+            if (!hover && action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL)
+                remainingContact(local)
+            else null
+        sendMotion(pane, local)
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             if (phone) {
                 if (phoneContact != null) phoneContact!!.recycle()
@@ -1208,10 +1611,10 @@ class SplitWorkspace(
         } else if (!hover) {
             if (phone) {
                 if (phoneContact != null) phoneContact!!.recycle()
-                phoneContact = remainingContact(event)
+                phoneContact = held
             } else {
                 if (physicalContact != null) physicalContact!!.recycle()
-                physicalContact = remainingContact(event)
+                physicalContact = held
             }
         }
     }
@@ -1273,8 +1676,6 @@ class SplitWorkspace(
             if (pane >= 0) {
                 val cancel = MotionEvent.obtainNoHistory(held)
                 cancel!!.setAction(MotionEvent.ACTION_CANCEL)
-                val box = layout!!.pane(pane, session!!.appWidth(), session!!.appHeight(), gap())
-                cancel!!.offsetLocation((-box.x).toFloat(), (-box.y).toFloat())
                 sendMotion(pane, cancel!!)
             }
             held!!.recycle()
@@ -1309,10 +1710,22 @@ class SplitWorkspace(
         cancelKeys()
     }
 
-    fun cancelKeys() {
+    private fun cancelPaneInput(pane: Int) {
+        if (phonePane == pane || (uiPane == pane && uiPhone)) cancelPhone()
+        if (physicalPane == pane || (uiPane == pane && !uiPhone)) cancelPhysical()
+        cancelKeys(pane)
+    }
+
+    fun cancelKeys() = cancelKeys(null)
+
+    private fun cancelKeys(pane: Int?) {
         traceCancellation("workspace")
-        for (item in keys.entries) {
-            val held = item!!.value
+        val entries = keys.entries.iterator()
+        while (entries.hasNext()) {
+            val item = entries.next()
+            val held = item.value ?: continue
+            if (pane != null && held.pane != pane) continue
+            entries.remove()
             sendKey(
                 held!!.pane,
                 KeyEvent(
@@ -1331,7 +1744,6 @@ class SplitWorkspace(
             cancelledKeys.add(item!!.key)
             if (cancelledKeys.size > 64) cancelledKeys.remove(cancelledKeys.iterator().next())
         }
-        keys.clear()
     }
 
     @JvmOverloads
@@ -1342,12 +1754,14 @@ class SplitWorkspace(
         if (cancelSurfaceLayout != null) cancelSurfaceLayout!!.run()
         cancelInput()
         closed = true
+        paneResize = null
         if (session!!.split == this) session!!.split = null
         session!!.syncNativeKeyboard()
         for (frame in decoration) layer!!.removeView(frame)
         layer!!.removeView(divider)
         layer!!.removeView(secondary)
         primary!!.setAlpha(1f)
+        primary.rotation = 0f
         if (keepPrimary) {
             session!!.activePackage = packages!![0]
             session!!.activeComponent = apps[0]

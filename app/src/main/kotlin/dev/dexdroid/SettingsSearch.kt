@@ -83,6 +83,7 @@ internal object SettingsSearch {
                 "native ime typing text input retry placement",
             ),
             Entry("pointer", "Pointer speed", "Input", "mouse touchpad sensitivity cursor"),
+            Entry("pointer-size", "Pointer size", "Input", "mouse touchpad cursor arrow scale"),
             Entry("scroll", "Scroll direction", "Input", "reverse reversed invert wheel"),
             Entry("center", "Center pointer", "Input", "mouse cursor recenter"),
             Entry(

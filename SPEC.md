@@ -467,11 +467,27 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   Canceled/disconnected sessions MUST release contacts. (DX-INPUT-002)
 - **FR-012**: Scroll mode and 20/50/100% speed MUST show current values and persist
   per app immediately. Tachiyomi defaults to Swipe/20%; others Wheel/50%. Direction
-  and speed affect phone scrolling, not native monitor swipes. (DX-SCROLL-001)
-- **FR-013**: Launch rotation precedence MUST be one-time choice, saved app choice,
-  then session default. Save app stores rotation/mode/speed; Reset app restores
-  defaults. One-time launch MUST not overwrite saved preferences or a monitor
-  profile. Only DexDroid-selected apps receive these launch rules. (DX-PROFILE-001)
+  and speed affect phone scrolling, not native monitor swipes. A Split selection
+  change retires an open Scrolling editor even if its original pane is reselected.
+  Reopen Scrolling to edit the selected app. (DX-SCROLL-001)
+- **FR-013**: Settings → App settings on either surface MUST allow searching for
+  and editing a launchable app with the desktop stopped or another app active.
+  The editor MUST keep its package target through focus changes. Save/Reset edit
+  that package's default orientation, scroll mode and speed. Saved orientation
+  applies on the next launch. An explicit action can save the current app state.
+  A scroll preference edit applies to the next phone gesture. A held gesture
+  keeps its resolved settings or is canceled completely when its target changes.
+  Split phone scrolling MUST capture the selected app and its preferences
+  together. A phone Swipe or Wheel gesture over a different pane targets the
+  center of the selected app's fitted content. App bars within the selected
+  pane still reject input, and monitor menus retain first access to the
+  original pointer position. A pane selection change ends a held scroll even
+  when selection returns to the original pane before the next touch event.
+  Launch orientation precedence MUST be explicit workspace or one-time choice,
+  saved semantic app choice, then Follow pane in split or the session default in
+  Single. Existing Single rotation values continue to work until explicitly
+  replaced or reset. One-time and restore choices MUST preserve app and monitor
+  preferences. Only DexDroid-selected apps receive these rules. (DX-PROFILE-001)
 - **FR-014**: Display settings MUST distinguish Android-reported physical modes,
   virtual resolution and logical UI DPI. Unknown/implausible physical DPI MUST be
   labeled unknown. Recommendation restores a valid confirmed profile, otherwise
@@ -514,7 +530,9 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   can exempt background task return from normal platform restrictions. The
   authorized shell MAY focus only the captured existing display-0 MainActivity
   task after confirmed cleanup; arbitrary, shared or restarted desktop tasks MUST
-  be rejected. It MUST remain stopped and its menus/Start MUST work. Restoration is
+  be rejected. On Android 11, a primary helper that created the desktop MUST
+  request this task return with no enter or exit animation. The existing
+  controller MUST remain stopped and its menus/Start MUST work. Restoration is
   scoped to that stopped generation and live controller owner; a newer Start,
   released/replaced UI owner or teardown invalidates it.
   Shell-side window/input transition confirmation MUST acquire the window service
@@ -564,7 +582,8 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   existing 15-second Keep/Revert preview for all saved display values. Only Keep
   remembers the current monitor's selected profile. Revert, timeout, resize
   failure, disconnect and Stop MUST preserve the old binding and cancel pending
-  changes. Rejected concurrent operations MUST leave settings untouched. Deleting
+  changes. Rejected concurrent operations MUST leave settings untouched and
+  MUST NOT enter confirmation. Deleting
   a profile clears its bindings without resizing the active desktop. Stop MUST
   release the shell virtual display before releasing its backing texture, without
   blocking the UI thread. (DX-MONITOR-002)
@@ -736,6 +755,12 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   input arbitration: phone touch, pointer and wheel input cannot enter during the
   focus wait. Every shared monitor-input cancellation MUST discard queued contacts
   and its timeout, including navigation/touch-setting changes before release.
+  In Android 11 Single view, shared cancellation MUST also retire contacts
+  waiting in the desktop queue or still undergoing native readiness admission.
+  The helper MUST recheck authorization immediately before submitting DOWN or a
+  continuation. Once admitted, an interrupted contact MUST receive CANCEL through
+  the original route without delivering a stale UP. A later fresh contact can use
+  the app.
   Record the actual relay delay for diagnostics.
   Android versions with independent display focus retain their existing path.
   Acceptance MUST include semantic reader clicks, four rotations, phone background,
@@ -764,13 +789,20 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   Layout MUST offer one Open app target in single view and two directly actionable
   targets in split view, arranged left/right or above/below and labeled Open left/
   Open right or Open up/Open down by their actual position, including swapped panes.
-  A target opens its app picker in one action, without a separate pane-selection
-    step. The main Apps action on either surface MUST open a combined app launcher
+  A Layout target or empty-pane Apps action MUST open a picker labeled with its
+  destination. Selecting the whole app row launches into that bound pane. A
+  hold or its keyboard/accessibility equivalent opens the one-time orientation
+  chooser for that same destination. Keep global mode choices and second pane
+  actions out of a bound picker. Report a stale destination and allow reopening.
+  The main Apps action on either surface MUST open a combined app launcher
     directly, without an intermediate Layout or pane-selection menu. Its shared
     Single / Left-right / Up-down selector changes mode in place. Tapping Left/right
     or Up/down MUST immediately enable and show two panes in that direction,
     without a separate Split view toggle or app selection. This also restores both
     panes when the chosen direction is already selected but one pane is fullscreen.
+    The Layout page MUST use the same mode choices and current selection. Layout
+    MUST name the selected app and spatial position for fullscreen, restore and
+    close, and identify which apps stay or close when choosing Single after Swap.
     Tapping Single MUST immediately end split view, keeping pane 1 and closing
     pane 2 under the existing End contract. Successful choices MUST be remembered;
     disabled/busy/confirmation and stale picker guards still apply. A failed mode
@@ -779,8 +811,12 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
     explicit Left/Right or Up/Down launch actions in split, resolving actual positions
     through Swap. Capturing or pressing a destination MUST NOT start a display change.
     Launching into a hidden fullscreen pane MUST reveal that pane and launch after
-    its resize succeeds, without a second tap; failed resize or Stop/disconnect
-    MUST discard that pending launch. Single view retains normal row launch and one-time orientation.
+     its resize succeeds, without a second tap; failed resize or Stop/disconnect
+     MUST discard that pending launch. Hold a split destination to choose a
+     one-time orientation for that app and pane. A named accessibility and
+     keyboard action MUST also open it. Opening or canceling the chooser MUST
+     preserve the visible layout, app tasks, and picker query and scroll. A
+     stale chooser MUST refuse to launch. Single retains its current row actions.
     The launcher is a temporary menu; the controller grid and touchpad bounds MUST
     remain unchanged. Advanced ratio/Swap/fullscreen controls remain in Layout.
     A picker opened from Layout MUST return there on Back/Up; Close dismisses all menus;
@@ -798,6 +834,13 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   An in-place mode change MUST retain its originating session and picker ownership.
   Stop/disconnect, a replaced picker, or a failed mode change MUST leave that old
   launcher inert; completion MUST NOT acquire ownership from a replacement session.
+  Rotate on both screens MUST present the same monitor angle controls in Single
+  and Split and label independent live app choices when Split is active. Save or
+  reset launch preferences only through App settings, with the named app as target.
+  Expanded status MUST distinguish the current effective orientation from the saved
+  launch preference and use the same package preference reader as the launcher.
+  Scrolling MUST keep its displayed package and write target in agreement.
+  If the displayed target becomes invalid, disable edits and show how to reopen.
 - **FR-032**: Split view MUST retain independent input ownership for each pane.
   Physical touch takes priority over phone gestures; a held contact cannot jump
   across the divider. Hardware mouse buttons, hover/drag and wheel axes and
@@ -817,8 +860,9 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   activating an app underneath; phone pointer input MUST operate the visible menu.
   Menus MUST cancel held modifiers without duplicating a cancellation Android
   already delivered when native focus left that app.
-  Phone pointer, Back, scroll mode/speed and save/reset target the selected app. A hardware
-  wheel keeps native axis values. System-reserved keys and general IME placement
+  Back, phone scroll gestures and their mode/speed, and save/reset target the
+  selected app. Pointer taps can select an app. A hardware wheel keeps native
+  axis values. System-reserved keys and general IME placement
   remain Android-controlled; no delayed keyboard mirror is introduced. Physical
   peripheral reports and injected-event evidence remain separate. (DX-WINDOWS-002)
 - **FR-033**: The existing foreground service MUST own both panes independently
@@ -845,10 +889,37 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
     icons and mode names, not only working invisible hit targets.
   On legacy compositors, reattaching an output MUST wait for the old compositor
   output to detach, with a bounded worker wait and clean rollback/Stop on failure.
-  In split view saved per-app orientation does not unexpectedly rotate the shared
-  workspace; Save app changes scroll preferences
-  and retains its saved single-view orientation. App departure/phone handoff clears
-  only its pane, including stale pixels and protection state.
+  Split Rotate MUST distinguish monitor orientation from each visible occupied
+  pane. Individual choices are Follow pane, Landscape, Portrait and their
+  flipped variants. Explicit orientations use the configured output proportions
+  and fit upright within the pane, with bars when needed. Flipped variants
+  turn that fitted image 180 degrees. Only the targeted producer may resize
+  during pane rotation. The other pane, shared output and monitor profile retain
+  their current state. The same committed geometry MUST place pixels, map app
+  contact coordinates, and reject input in pane bars. A held app contact leaving
+  fitted content is canceled on its original target. The taskbar and divider
+  retain their shell hit regions. Runtime orientation follows the current app
+  in its logical pane through Swap, resize and fullscreen, and clears on app
+  replacement or End split. Failed or obsolete rotation/launch work MUST not
+  commit speculative settings or leave the wrong app's geometry in the pane.
+  App departure/phone handoff clears only its pane, including stale pixels,
+  protection state and the departed app's orientation. If confirmed departure
+  arrives during Close, launch or another display transaction, the active split
+  session MUST finish clearing that orientation when it can safely resize the
+  pane, even if subsequent task observations repeat the same state. Preserve
+  the other pane's task, orientation and display ownership. An observed departure
+  ends the old orientation's ownership even if the same package returns before
+  the reset. A pending rotation or launch preparation for that old owner MUST
+  also be rejected if the same package returns before the work finishes. Capture
+  launch ownership before any resize to reveal a hidden destination and check the
+  same owner after that resize, before applying orientation. Before submitting a
+  prepared native launch, revalidate that owner again after waiting for input.
+  A stale preparation MUST issue no app start and leave the actual
+  pane occupant on its valid orientation or Follow pane. A same-package child
+  activity or a missing task observation does not by itself invalidate ownership.
+  Resolution and named profile previews MUST reject an active pane resize
+  without entering confirmation; accepting a preview MUST unblock a deferred
+  pane orientation reset.
   If Android reveals an older task still in that pane, current app/settings MUST
   follow that task instead; only an empty pane shows Apps. Stop, disconnect,
   failed setup, Shizuku loss and obsolete callbacks MUST clean up both displays,
@@ -967,10 +1038,17 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   DX-DEBUGGING-001.
 
 - **FR-038**: Settings on both surfaces MUST offer one saved Workspace shortcut.
+  The saved workspace section MUST offer Restore workspace without requiring a
+  phone Home screen icon. The action MUST explain that it replaces the current
+  monitor arrangement, use the same validated restoration as the pinned shortcut,
+  and be disabled without a saved workspace or while saving or restoring.
   Save/Update captures a stable current monitor workspace with at least one app:
   canonical launchable app entries per occupied pane, explicit empty panes,
   Single/Split direction, ratio, pane mapping, selected/maximized pane and output
-  rotation. Save, Clear and canceled pinning MUST NOT change the running workspace.
+  rotation. Split captures the committed orientation choice of each occupied
+  pane, including a one-time choice. Older saved workspaces restore with Follow
+  pane regardless of current app defaults. Save, Clear and canceled pinning MUST
+  NOT change the running workspace.
   Save MUST reject outstanding app launches, including overlapping Single-view
   requests, and confirm current owned-display occupancy off the UI thread before
   committing. A queued, failed or discarded launch MUST NOT save its requested app
@@ -1114,9 +1192,14 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   it visible or wake it. Physical monitor touch still hides it immediately and
   wins input arbitration. Stop, disconnect, teardown and replacement MUST cancel
   old timer/fade ownership; stale work cannot hide a new session or revived cursor.
-  The behavior is automatic with no new setting, privilege or media detection,
-  applies across rotation/Fit/single/split, and controls only DexDroid's custom
-  cursor, not Android's separate hardware mouse cursor. (DX-CURSOR-001)
+  Idle fading is automatic and applies across rotation/Fit/single/split. The
+  custom pointer MUST be a black arrow with a white outline and its tip at the
+  actual hit point. It follows the orientation of the viewed desktop.
+  Settings → Input → Pointer size MUST offer Small, Default and Large with a
+  preview on both surfaces. The choice persists, applies to an active pointer
+  immediately and scales with the physical output size independently of app
+  DPI and Fit. Resizing MUST preserve pointer position, input and idle state.
+  Android's hardware mouse cursor keeps its platform behavior. (DX-CURSOR-001)
 
 - **FR-044**: Settings → Display MUST offer Show phone screen button, default Off.
   It reveals a plain icon before Settings in the phone header and monitor Controls;
@@ -1645,6 +1728,16 @@ After frame verification, one fresh native monitor contact MUST reach the same
 remaining task/display without retry. Repair MUST preserve app tasks/state,
 desktop identity, input ownership and lifecycle; it MUST NOT steal the phone task
 back, restart an app or recreate the desktop to manufacture a passing frame.
+On Android 11 in Single view, the physical monitor relay MUST check the visible
+top task and its native input window on the owned desktop before submitting the
+first DOWN. It MUST correlate dispatcher eligibility to the same WindowManager
+window and exact task, component, display, and UID using ownership fields.
+The deadline begins at the original DOWN. The shell worker MUST bound the local
+dump subprocess, check for completion promptly during that bound, and retire
+expired queued contacts before discovery. If readiness
+is unconfirmed or ownership changes, the relay MUST discard the contact and its
+remaining events. An admitted contact uses the original mapped events once, with
+no focus movement by DexDroid.
   Opening the phone copy while a managed app launch is still transitioning MUST
   preserve that same visibility/input contract. A launch-transition correction
   MUST use the shared single/split placement path and preserve task reuse,

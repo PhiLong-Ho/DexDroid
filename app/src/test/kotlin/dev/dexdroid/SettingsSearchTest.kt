@@ -15,7 +15,8 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.ids("panel off").contains("phone-screen"))
         assertEquals(listOf("navigation"), SettingsSearch.ids("taskbar"))
         assertEquals(listOf("center-apps"), SettingsSearch.ids("hide icon"))
-        assertEquals(listOf("pointer", "center"), SettingsSearch.ids("mouse"))
+        assertEquals(listOf("pointer", "pointer-size", "center"), SettingsSearch.ids("mouse"))
+        assertEquals(listOf("pointer-size"), SettingsSearch.ids("cursor size"))
     }
 
     @Test

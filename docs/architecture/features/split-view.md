@@ -4,7 +4,7 @@
 
 ## Scope and source
 
-One physical host contains two TextureViews and one monitor shell. SplitWorkspace owns the second helper/display, staged layout and pane input. SplitLayout is pure geometry; confirmed enabled/direction/ratio/order are durable, native IDs and picker/contact state are transient.
+One physical host contains two TextureViews and one monitor shell. SplitWorkspace owns the second helper/display, staged layout and pane input. SplitLayout is pure geometry; confirmed enabled/direction/ratio/order are durable, native IDs and picker/contact state are transient. Layout and global Apps share [LayoutModeControls](../../../app/src/main/kotlin/dev/dexdroid/LayoutModeControls.kt). Only global Apps owns a selection that can resume its mode transition. Layout targets and empty panes open a picker bound to one logical pane.
 
 The [reserved taskbar](monitor-taskbar.md) reduces native content height when
 edges are Off. Both panes, divider, empty backgrounds and local app input use
@@ -21,7 +21,11 @@ before changing behavior; this page is a high-level map, not an exhaustive call 
 flowchart TB
     Shared[LayoutPanel and LauncherControls] --> S[SessionService]
     S --> W[SplitWorkspace]
-    W --> Geometry[SplitLayout over content viewport; full-output physical Geometry]
+    W --> Geometry[SplitLayout, PaneGeometry and full-output transform]
+    Menus[Phone and monitor] --> Shared
+    Menus --> Profile[Named AppProfilePanel]
+    Profile --> S
+    S --> Store[AppPreferences]
     W --> Prefs[SplitLayoutPreferences]
     W --> Primary[Primary DeskService display]
     W --> Secondary[SecondaryDeskService display]
@@ -56,6 +60,65 @@ sequenceDiagram
         end
     end
     Note over S,W: Workspace and generation guards<br/>reject stale callbacks
+```
+
+## Independent app orientation
+
+[PaneGeometry](../../../app/src/main/kotlin/dev/dexdroid/PaneGeometry.kt) supplies
+the centered content rectangle and 180-degree transform for explicit choices.
+SplitWorkspace keeps a committed choice by logical pane and package. The host
+stages only that pane's changed producer size. Local input uses the same rectangle
+and inverse transform after the outer rotation/Fit transform.
+
+A confirmed departure invalidates its old orientation owner and advances that
+pane's app ownership generation. A same-package child activity or unavailable
+observation preserves the generation. Rotation and prelaunch resize capture it
+before staging and check it at commit. A failed launch checks it again before
+restoring old ownership. SplitWorkspace reconciles an outstanding reset after
+Close, launch and display completion service their continuations. Keep also
+unblocks reconciliation after a monitor preview.
+The common preview entry checks for an active pane resize before setting
+confirmation state.
+
+```mermaid
+sequenceDiagram
+    participant UI as Rotate or Apps
+    participant W as SplitWorkspace
+    participant H as Pane texture
+    participant P as Pane helper
+    UI->>W: Submit logical pane and orientation
+    W->>W: Capture app ownership generation and cancel affected input
+    opt Launch destination is hidden in fullscreen
+        W->>P: Reveal the destination through the workspace resize
+        P-->>W: Reveal completes
+        break The captured app owner retired during the reveal
+            W-->>UI: Report destination changed without staging orientation or starting an app
+        end
+    end
+    W->>H: Stage fitted bounds and wait for layout
+    W->>P: Fence input and resize if dimensions changed
+    alt Still owned and app generation unchanged
+        P-->>W: Native resize complete
+        W->>W: Commit geometry and resume scoped input
+        opt One-time or saved orientation launch
+            W->>W: Fence input and recheck the main-observed pane owner generation
+            alt Prepared owner remains current
+                W->>P: Submit launch and confirm the current task package
+            else Prepared owner departed before dispatch
+                W->>P: Restore Follow pane without issuing a launch
+                W-->>UI: Report destination changed once
+            end
+        end
+    else Rejected or failed
+        W->>P: Restore confirmed geometry if still owned
+        W-->>UI: Report failure or stop if recovery fails
+    end
+    opt Task departed during Close, launch, or display work
+        P-->>W: Confirm departure and advance the pane app generation
+        W->>W: Finish current work and its continuations
+        W->>P: Restore Follow pane with a scoped resize
+    end
+    Note over W,P: Other pane keeps display, task and geometry
 ```
 
 ## Change and verification boundaries
