@@ -24,6 +24,7 @@ open class DeviceChecks : Instrumentation() {
     private var legacyNavigationOnly: Boolean = false
     private var splitNavigationOnly: Boolean = false
     private var monitorOnly: Boolean = false
+    private var appearanceOnly: Boolean = false
     private var keyboardOnly: Boolean = false
     private var idleOnly: Boolean = false
     private var iconOnly: Boolean = false
@@ -33,6 +34,7 @@ open class DeviceChecks : Instrumentation() {
     private var protectedOnly: Boolean = false
     private var splitProbeOnly: Boolean = false
     private var splitOnly: Boolean = false
+    private var splitFollowUpOnly: Boolean = false
     private var audioOnly: Boolean = false
     private var debuggingOnly: Boolean = false
     private var diagnosticsOnly: Boolean = false
@@ -412,6 +414,7 @@ open class DeviceChecks : Instrumentation() {
         legacyNavigationOnly = "true" == args!!.getString("legacyNavigationOnly")
         splitNavigationOnly = "true" == args!!.getString("splitNavigationOnly")
         monitorOnly = "true" == args!!.getString("monitorOnly")
+        appearanceOnly = "true" == args!!.getString("appearanceOnly")
         keyboardOnly = "true" == args!!.getString("keyboardOnly")
         idleOnly = "true" == args!!.getString("idleOnly")
         iconOnly = "true" == args!!.getString("iconOnly")
@@ -421,6 +424,7 @@ open class DeviceChecks : Instrumentation() {
         protectedOnly = "true" == args!!.getString("protectedOnly")
         splitProbeOnly = "true" == args!!.getString("splitProbeOnly")
         splitOnly = "true" == args!!.getString("splitOnly")
+        splitFollowUpOnly = "true" == args!!.getString("splitFollowUpOnly")
         audioOnly = "true" == args!!.getString("audioOnly")
         debuggingOnly = "true" == args!!.getString("debuggingOnly")
         diagnosticsOnly = "true" == args!!.getString("diagnosticsOnly")
@@ -617,8 +621,8 @@ open class DeviceChecks : Instrumentation() {
                 )
                 return
             }
-            if (splitOnly || splitNavigationOnly) {
-                val output = SplitAcceptance(this, splitNavigationOnly).run()
+            if (splitOnly || splitNavigationOnly || splitFollowUpOnly) {
+                val output = SplitAcceptance(this, splitNavigationOnly, splitFollowUpOnly).run()
                 result.putString("stream", output)
                 finish(
                     if (output.contains("FAIL ")) Activity.RESULT_CANCELED else Activity.RESULT_OK,
@@ -660,8 +664,8 @@ open class DeviceChecks : Instrumentation() {
                 finish(Activity.RESULT_OK, result)
                 return
             }
-            if (monitorOnly) {
-                result.putString("stream", MonitorAcceptance(this).run())
+            if (monitorOnly || appearanceOnly) {
+                result.putString("stream", MonitorAcceptance(this, appearanceOnly).run())
                 finish(Activity.RESULT_OK, result)
                 return
             }

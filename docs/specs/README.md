@@ -16,6 +16,7 @@ Every baseline requirement has one owner in this index.
 
 | Feature contract | Baseline requirements | Stable requirement IDs |
 | --- | --- | --- |
+| [Controller appearance](appearance.md) | FR-046 | DX-APPEARANCE-001 |
 | [Reserved monitor taskbar](monitor-taskbar.md) | FR-045 | DX-TASKBAR-001 |
 | [Phone screen power](phone-screen-power.md) | FR-044 | DX-PANEL-001 |
 | [Device capabilities](device-capabilities.md) | FR-040 | DX-CAPABILITY-001 |

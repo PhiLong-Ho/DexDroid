@@ -15,6 +15,10 @@ retains the service/audio owner only until confirmed cleanup and new startup;
 cancellation must release an abandoned empty replacement gap. No plugin runtime
 or public privileged command endpoint is introduced.
 
+[Display & Audio](architecture/features/session-audio.md) keeps dimming on the
+external host frame. The app worker checks and adjusts Android media volume
+independently of the shell helper that owns the temporary output preference.
+
 ## System overview
 
 ```mermaid
@@ -37,7 +41,7 @@ flowchart TB
         Shared -.-> ShellUI
         ShellUI --> Session
         Host --> ShellUI
-        Session --> Host
+        Session -->|external frame and dimming| Host
         Session --> Viewport
         Session --> Split
         Session --> Profiles
@@ -57,6 +61,7 @@ flowchart TB
     Apps[Managed apps - separate UIDs]
     Output[Physical monitor]
     Session --> Audio
+    Audio --> Media[Android media volume]
     Audio --> Primary
     Session --> Keyboard
     Session --> PanelIntent
@@ -134,7 +139,7 @@ into arbitrary apps. See the detailed input and compatibility sections below.
 | `SecondaryDeskService` / `InputEvents` | Separate shell display owner; complete pointer/key event relay with native coordinate rebasing |
 | `MonitorShell` | Native monitor menu tree, edge navigation, modal input and transitions |
 | `MenuNavigation` | Shared visited-menu stack, valid-parent filtering and root/close semantics |
-| `ControllerStyle` | Shared phone/monitor widget surfaces, typography and collapsible status card |
+| `ControllerStyle` | Shared phone and monitor widgets, in-place painting of fixed or Android-resolved palettes, typography and collapsible status card |
 | `ShizukuSetup` | Setup-state classification, shared native guidance/actions and explicit display-0 external navigation |
 | `UserGuide` | Shared concise offline guide sections for both Settings menus |
 | `MonitorSearchKeyboard` | Local low-latency keyboard for monitor launcher search |
@@ -513,7 +518,7 @@ and modern Android paths. Immediate detach/attach could coalesce into one traver
 and retain the compositor's old destination clip. First-pane fixture edge/content
 pixels and second-pane circles now guard both app surfaces, not only native sizes.
 
-Both controllers share one Apps/Rotate/Layout row. Status owns Start/Stop;
+Both controllers share one Apps/Rotate/Layout/Levels row. Status owns Start/Stop;
 Settings owns App settings, containing Scroll, Save and Reset. Phone Scroll sits at
 the left of the pad header, the Touchpad/Info group is centered, and remote Back is
 an independent target at the right. Remote Back cancels pad state before sending

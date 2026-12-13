@@ -42,6 +42,8 @@ entry and actual pinned icon, and verify physical-output placement and usable in
    launches complete in order, and final pane selection/maximization is restored.
    Settings disables restoration when there is no saved snapshot or a save or
    restore is already active. No launcher pin is needed for either Settings action.
+   Current and Saved summaries use the same compact arrangement on both
+   surfaces. The warning immediately above Restore explains what it replaces.
 4. **Given** missing monitor/Shizuku or busy configuration, **When** activated,
    **Then** status explains waiting/recovery without opening a target on the phone.
 5. **Given** a missing/disabled/ambiguous launch entry, **When** saving or restoring,

@@ -68,25 +68,20 @@ internal class ShizukuSetup {
             style.instructionList(
                 view,
                 listOf(
-                    "Install Shizuku, then open it on the phone.",
-                    "On Android 11+, enable Developer options > Wireless debugging. In Shizuku, pair with the code shown by Android, then tap Start. You can also start it with computer ADB.",
-                    "Return to DexDroid and allow its Shizuku permission prompt. A requested desktop reconnects automatically. Use Connect if offered, or Start in status to resume a stopped desktop. If authorization was denied, manage DexDroid authorization in Shizuku.",
+                    "Install and open Shizuku on the phone.",
+                    "Enable Wireless debugging in Developer options. Pair in Shizuku, then tap Start. Computer ADB also works.",
+                    "Return to DexDroid and allow access. If denied, authorize DexDroid in Shizuku. Tap Start if the desktop is stopped.",
                 ),
                 true,
             )
             style.readingHeading(view, "After a reboot")
             style.paragraph(
                 view,
-                "Start Shizuku again. Pairing and app authorization can be remembered, but they do not permanently grant shell privileges.",
-            )
-            style.readingHeading(view, "Limits and debugging")
-            style.paragraph(
-                view,
-                "DexDroid cannot silently start this privileged service, pair, install apps or grant permission on a non-root phone. A smaller helper still needs ADB, root or manufacturer support.",
+                "Start Shizuku again. Android can remember pairing and app authorization.",
             )
             style.paragraph(
                 view,
-                "Shizuku warns that disabling USB debugging or Developer options can stop its service. Banking-app acceptance is not guaranteed.",
+                "Pairing cannot give a non-root helper permanent shell access. Turning off debugging can stop Shizuku. Banking apps may still restrict access.",
             )
             feedback = style.label("", 14)
             style.readingSpacing(feedback)

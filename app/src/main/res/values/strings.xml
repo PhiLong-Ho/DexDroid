@@ -38,7 +38,9 @@
     <string name="controller_dimensions_status">\n%1$d × %2$d · %3$d UI DPI</string>
     <string name="launch_bound_app_row">%1$s\n%2$s</string>
     <string name="layout_single_effect">Single keeps %1$s\nCloses %2$s</string>
-    <string name="scroll_saved_for_app">%1$s · Saved automatically</string>
+    <string name="scroll_saved_for_app">%1$s · Changes save immediately</string>
     <string name="scroll_no_app">Select an app before configuring scrolling</string>
     <string name="scroll_target_changed">The app changed. Reopen Scrolling to edit the current app.</string>
+    <string name="phone_screen_guard">Phone screen off\nRestore using monitor Controls</string>
+    <string name="desktop_size_value">%1$dx%2$d</string>
 </resources>

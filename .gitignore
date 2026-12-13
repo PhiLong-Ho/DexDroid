@@ -30,3 +30,4 @@ __pycache__/
 !/testresults/**/release-report.json
 # Generated run trees remain wholly ignored, including reports left by old runs.
 /testresults/**/runs/
+/evidence-archives/*

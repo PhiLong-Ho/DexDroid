@@ -29,8 +29,9 @@ receive input independently; opening a private reader child keeps the other app 
 
 1. **Given** a running app, **When** split view starts, **Then** it remains in pane
    1 and pane 2 offers Apps; choosing another app fills pane 2.
-2. **Given** two apps, **When** the selected app changes, **Then** Back, phone
-   gestures, scrolling and save/reset apply to that app, without changing the other.
+2. **Given** two apps, **When** the selected app changes, **Then** Back and
+   active-app save/reset apply to that app. Phone scrolling uses the fitted
+   app under the cursor after monitor controls have first refusal.
    Child toolbar Up and system/remote Back follow the selected app's native history.
    Ending its root empties only that pane; the other pane still accepts fresh input.
    These monitor interactions preserve the phone's existing foreground Activity,
@@ -82,6 +83,8 @@ receive input independently; opening a private reader child keeps the other app 
     bounds and input. Touch inside the fitted app follows its displayed content.
 14. **Given** a split app destination, **When** I hold it or use its accessible
     long-click or Shift+Enter action, **Then** the chooser names the app and pane.
+    Contact feedback finishes before the picker is replaced. Closing the picker
+    or invalidating its destination before the chooser opens discards that hold.
     Up preserves the search and position. Dismissing clears the preview.
     A confirmed choice applies to that launch.
 15. **Given** an installed app, **When** I select it in App settings, **Then** I
@@ -113,10 +116,14 @@ checks with separate physical keyboard review. A synthetic failure stays visible
    touchpad sends input through the phone controller, **Then** the menu receives
    its pointer/wheel stream or physical ownership blocks it, without app click-through.
 6. **Given** the pointer rests over a different pane, **When** I use two-finger
-   scroll from the phone, **Then** the selected app receives its own Swipe or
-   Wheel mode and speed even when independently rotated. Scroll input starting
-   in the selected pane's own fitted bar is ignored. A selection change
-   cancels the held gesture, even if selection returns before the next event.
+   scroll from the phone, **Then** the pointed app receives its own Swipe or
+   Wheel mode and speed even when independently rotated. The selected pane stays
+   the same. Empty panes, fitted bars and the divider grab region reject the
+   gesture. A selection change cancels held scrolling even if selection returns.
+7. **Given** a 50/50 left/right layout on a landscape 1920 × 1200 monitor,
+   **When** the pane is set to Portrait, **Then** its native buffer and input
+   bounds fill the portrait-shaped slot. An opposite or square slot uses the
+   oriented monitor proportions. A flipped choice retains the 180° mapping.
 
 ### User Story 3 - Keep my desktop usable (Priority: P1)
 

@@ -1,7 +1,6 @@
 package dev.dexdroid
 
 import android.content.Context
-import android.graphics.Color
 import android.view.*
 import android.widget.*
 import java.util.*
@@ -58,7 +57,7 @@ class LayoutPanel(
                     },
                 )
             target.setTag("layout-target-" + i)
-            style!!.buttonIcon(target, R.drawable.ic_apps, Color.WHITE)
+            style!!.buttonIcon(target, R.drawable.ic_apps)
             updates.add({
                 val state =
                     if (session!!.split == null) SplitLayout() else session!!.split!!.state()
@@ -103,8 +102,11 @@ class LayoutPanel(
         slider.setTag("layout-ratio")
         slider.setMin(25)
         slider.setMax(75)
-        slider.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
-        slider.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
+        style!!.paint(slider) {
+            val tint = android.content.res.ColorStateList.valueOf(style!!.appearance.foreground)
+            progressTintList = tint
+            thumbTintList = tint
+        }
         slider.setContentDescription("Split ratio, 25 to 75 percent")
         parent!!.addView(slider, LinearLayout.LayoutParams(-1, style!!.dp(48f)))
         updates.add({
@@ -215,7 +217,7 @@ class LayoutPanel(
                 "Apps may restart when resized. Use Rotate to change a pane’s orientation.",
                 12,
             )
-        hint.setTextColor(Color.rgb(155, 155, 155))
+        style!!.muted(hint)
         hint.setPadding(0, style!!.dp(8f), 0, style!!.dp(8f))
         parent!!.addView(hint)
         refresh()
@@ -259,7 +261,7 @@ class LayoutPanel(
         val heading = style!!.label("", 14)
         labels.addView(heading)
         val value = style!!.label("", 12)
-        value.setTextColor(Color.rgb(155, 155, 155))
+        style!!.muted(value)
         labels.addView(value)
         var renderedTarget: PaneTarget? = null
         updates.add({

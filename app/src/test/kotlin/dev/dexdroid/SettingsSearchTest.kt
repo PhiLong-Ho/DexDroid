@@ -7,6 +7,10 @@ class SettingsSearchTest {
     @Test
     fun relatedTermsFindExistingParentSettings() {
         assertEquals(listOf("background"), SettingsSearch.ids(" BATTERY "))
+        for (term in
+            listOf("Audio output", "hdmi", "brightness", "mute", "volume", "levels")) assertTrue(
+            SettingsSearch.matches("audio", term)
+        )
         assertEquals(listOf("app"), SettingsSearch.ids("scroll   SPEED"))
         assertEquals(listOf("developer"), SettingsSearch.ids("usb debugging"))
         assertEquals(listOf("shizuku"), SettingsSearch.ids("pairing"))

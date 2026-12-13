@@ -51,8 +51,7 @@ class WorkspaceShortcutActivity : Activity() {
 
     private fun showAcknowledgment() {
         val style = ControllerStyle(this)
-        val canvas =
-            FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.rgb(8, 8, 8)) }
+        val canvas = FrameLayout(this).apply { setBackgroundColor(style.appearance.fill(8)) }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(style.label("DexDroid", 22).apply { gravity = Gravity.CENTER })
         val notice =

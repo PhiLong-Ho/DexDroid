@@ -2,7 +2,7 @@
   "schema_version": 1,
   "test_sources": {
     "app/src/androidTest/kotlin/dev/dexdroid/AudioAcceptance.kt": {
-      "sha256": "eb6a1305dbb29d0a369ebae69ea14ca8dce1173a9c6d37f21ad512e83aa6da3c",
+      "sha256": "7aeab360b192758f170bfbccf1671e67a04b3dd37e7a7d9c2dd627e968cc0c66",
       "cases": [
         "run"
       ]
@@ -44,7 +44,7 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/DeviceChecks.kt": {
-      "sha256": "848f8198003366ca7a7d3d8733000376041e73f9d04b34971146eae9186e4be0",
+      "sha256": "7044c4789e6ba541eec64d42e3a9fadba3d341b75e32363d0f916082af13f0fc",
       "cases": [
         "onStart"
       ]
@@ -88,7 +88,7 @@
       "cases": []
     },
     "app/src/androidTest/kotlin/dev/dexdroid/MenuReadabilityAssertions.kt": {
-      "sha256": "79a41027ac7ee413f7f30305ee4cdd6096bd3dfb65976514a7c31ea2ca1847d6",
+      "sha256": "00c51ff3eb0cae3aea9fd77cde1c4118d585afcefd2f454dda753d32d4036ef0",
       "cases": []
     },
     "app/src/androidTest/kotlin/dev/dexdroid/MenuTextAssertions.kt": {
@@ -96,7 +96,7 @@
       "cases": []
     },
     "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt": {
-      "sha256": "4f0303b1b5cfcbb4c1431a72bf4802529e45660ae4913865175fa013226bc830",
+      "sha256": "9ce0b969abcc54c27d9a76adc25b68fa24562845ad8a1c8cedd5708dde4a48c4",
       "cases": [
         "run"
       ]
@@ -120,7 +120,7 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt": {
-      "sha256": "0089077c0e5a22c654a4ecd8fc4988e375644e1ef4ee06c8a8e0d6cf92bea6f8",
+      "sha256": "18afe4c79afb5007c60a529b2267a5c8fa498063a455b2caff237646ed7f9328",
       "cases": [
         "run"
       ]
@@ -138,7 +138,7 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/ProtectionAcceptance.kt": {
-      "sha256": "bd6123a64a0a9bcc89377b4b523f909bd918f0ac5ad9828d0f3168263a1b18a6",
+      "sha256": "dfc19fab77305ae11e91e0414a22dff63ba3a310adbdc4dc217e7b0d636d82ef",
       "cases": [
         "run"
       ]
@@ -154,7 +154,7 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt": {
-      "sha256": "fb4812544f7c34e0f06cada6cfbceb37e9d3752762e929aecd86a7f1599f42fb",
+      "sha256": "1e1640658b529d88f678cfafdcde55815b46f97e763a40a682a82e25153419bb",
       "cases": [
         "run"
       ]
@@ -182,7 +182,7 @@
       ]
     },
     "app/src/androidTest/kotlin/dev/dexdroid/UiAcceptance.kt": {
-      "sha256": "05c32a09231e5444e4240871b706e3aca2997d869e7f208c178ab686f1fdb6ce",
+      "sha256": "c236cbac502cc2eb8ffd7c7a4bc43a42085a1b994fc87a186797fec4d3f72ee9",
       "cases": [
         "run"
       ]
@@ -263,6 +263,15 @@
         "repeatedRefreshJoinsOneReadAndDoesNotQueueAnother",
         "serviceDestructionRejectsLateSuccessFailureAndFutureRefresh",
         "timeoutDoesNotCreateReplacementWorkerUntilOriginalReadEnds"
+      ]
+    },
+    "app/src/test/kotlin/dev/dexdroid/ControllerAppearanceTest.kt": {
+      "sha256": "6a71fb06ccbd11196239ae13cb2fc23a2c6d1100acf3e2586142ca6f61cb05ae",
+      "cases": [
+        "alternativeThemesKeepTextAndSelectionReadable",
+        "followSystemDefaultsAndLegacyChoices",
+        "nightChoiceOnlyAffectsAutomaticDarkMode",
+        "publicPalettesAndUnavailablePreferences"
       ]
     },
     "app/src/test/kotlin/dev/dexdroid/DebuggingPolicyTest.kt": {
@@ -404,6 +413,13 @@
         "stopAndRestartCannotReuseAnOldResultEvenWithTheSameDisplay"
       ]
     },
+    "app/src/test/kotlin/dev/dexdroid/MediaLevelTest.kt": {
+      "sha256": "0d0530d3101ed2930555c5b14f3a10d48db7cb731e1a3c321aca766dfd7bab8f",
+      "cases": [
+        "displayAndMediaRanges",
+        "rejectStaleWritesAndCheckEffect"
+      ]
+    },
     "app/src/test/kotlin/dev/dexdroid/MenuNavigationTest.kt": {
       "sha256": "978e13f47774998dae88b9df5756030167b1a158fc6206e0634609b3796a7e0e",
       "cases": [
@@ -505,9 +521,10 @@
       ]
     },
     "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt": {
-      "sha256": "68bcf6c32dcbafd3d177d60841b185053a1000df6bc761f8c6960492359480e2",
+      "sha256": "46865cd6c99a53602c618f7fe7843e22626c2891dda287aa82dd5756cc363f9c",
       "cases": [
         "fitsUprightAndFlippedContentWithinEitherSplitDirection",
+        "halfPanesFillWhenTheirShapeMatchesAndSquareStillFits",
         "paneChoiceStaysWithLogicalAppAndDoesNotBecomeASingleLayoutChoice",
         "semanticSingleOrientationUsesOutputShapeAndKeepsFollowFallback"
       ]
@@ -579,7 +596,7 @@
       ]
     },
     "app/src/test/kotlin/dev/dexdroid/SettingsSearchTest.kt": {
-      "sha256": "8bc2b7d2f3ea9f84d2332965b058a678aa3f61450a2c910d726102906dc3da88",
+      "sha256": "696865b287f98acfdb105dd8cea51b6bb65af63dd49598692d545c0039a1469e",
       "cases": [
         "allSettingsRemainDiscoverableIncludingRenamedShutdown",
         "emptyAndNoResultsAreDeterministic",
@@ -1093,6 +1110,7 @@
       "app/src/androidTest/kotlin/dev/dexdroid/IdleAcceptance.kt::run",
       "app/src/androidTest/kotlin/dev/dexdroid/LaunchFeedbackAcceptance.kt::run",
       "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt::run",
+      "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt::run",
       "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt::run",
       "app/src/test/kotlin/dev/dexdroid/DisplayTasksTest.kt::android11StackRetainsTaskAndDisplayIdentity",
       "app/src/test/kotlin/dev/dexdroid/DisplayTasksTest.kt::android16RootTaskRecognizesConfirmedFullscreen",
@@ -1439,6 +1457,7 @@
       "app/src/test/kotlin/dev/dexdroid/ModernInputWindowTest.kt::failingDiagnosticCallbacksCannotChangePendingResult",
       "app/src/test/kotlin/dev/dexdroid/ModernInputWindowTest.kt::ignoresOtherDisplaysAndRequiresNativeAppGeometry",
       "app/src/test/kotlin/dev/dexdroid/ModernInputWindowTest.kt::requiresStableOwnedTaskComponentUidAndPropagatesFailures",
+      "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt::halfPanesFillWhenTheirShapeMatchesAndSquareStillFits",
       "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt::paneChoiceStaysWithLogicalAppAndDoesNotBecomeASingleLayoutChoice",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutPreferencesTest.kt::explicitEndRetainsLastGeometryForNextEnable",
       "app/src/test/kotlin/dev/dexdroid/SplitLayoutPreferencesTest.kt::extremeSavedRatiosStayWithinSupportedBounds",
@@ -1465,6 +1484,14 @@
       "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt::run",
       "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt::run",
       "app/src/androidTest/kotlin/dev/dexdroid/UiAcceptance.kt::run"
+    ],
+    "DX-APPEARANCE-001": [
+      "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt::run",
+      "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt::run",
+      "app/src/test/kotlin/dev/dexdroid/ControllerAppearanceTest.kt::alternativeThemesKeepTextAndSelectionReadable",
+      "app/src/test/kotlin/dev/dexdroid/ControllerAppearanceTest.kt::followSystemDefaultsAndLegacyChoices",
+      "app/src/test/kotlin/dev/dexdroid/ControllerAppearanceTest.kt::nightChoiceOnlyAffectsAutomaticDarkMode",
+      "app/src/test/kotlin/dev/dexdroid/ControllerAppearanceTest.kt::publicPalettesAndUnavailablePreferences"
     ],
     "DX-PRACTICE-001": [],
     "DX-OBSERVE-001": [
@@ -1593,7 +1620,9 @@
       "app/src/test/kotlin/dev/dexdroid/AudioPolicyLeaseTest.kt::thrownSwitchAfterMutationRetainsAttemptedOverrideForCleanup",
       "app/src/test/kotlin/dev/dexdroid/AudioPolicyLeaseTest.kt::thrownSwitchBeforeMutationRetainsPriorOverrideForCleanup",
       "app/src/test/kotlin/dev/dexdroid/AudioPolicyLeaseTest.kt::unconfirmedReleaseRetainsRecoveryState",
-      "app/src/test/kotlin/dev/dexdroid/AudioPolicyLeaseTest.kt::unreadableSwitchKeepsBothPossibleOwnedPolicies"
+      "app/src/test/kotlin/dev/dexdroid/AudioPolicyLeaseTest.kt::unreadableSwitchKeepsBothPossibleOwnedPolicies",
+      "app/src/test/kotlin/dev/dexdroid/MediaLevelTest.kt::displayAndMediaRanges",
+      "app/src/test/kotlin/dev/dexdroid/MediaLevelTest.kt::rejectStaleWritesAndCheckEffect"
     ],
     "DX-DEBUGGING-001": [
       "app/src/androidTest/kotlin/dev/dexdroid/AudioWorkerAcceptance.kt::run",

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "fba67ee94aa95ac2d66091e2be8179cbba581dbabe4263a0d1fba22acf9a4be6",
+  "archive_bytes": 6662616,
+  "file_count": 150,
+  "raw_bytes": 9597146,
+  "created_utc": "2026-12-12T17:02:29.891374+00:00",
+  "context": {
+    "scope": "Private follow-system and Skadi host and emulator checks, phone and four external rotations, Android night switches, and controller diagrams.",
+    "packaging_commit": "b18252f2a67df60135ab8421a1acdee4bc99ec05",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\0.21.0-system-theme\\evidence.zip"
+  }
+}

@@ -192,7 +192,7 @@ open class UiAcceptance(private val runner: Instrumentation?) {
                 val apps = button("Apps")
                 val rotate = button("Rotate")
                 val layout = button("Layout")
-                val audio = button("Audio")
+                val audio = button("Levels")
                 val root = controller!!.getWindow()!!.getDecorView()
                 check(
                     MenuTextAssertions.check(root) > 0,

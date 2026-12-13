@@ -1,7 +1,6 @@
 package dev.dexdroid
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.widget.FrameLayout
@@ -31,7 +30,7 @@ constructor(
         setForceDarkAllowed(false)
         // Empty space is shell-owned too, so it cannot reach an app behind the strip.
         isClickable = true
-        background = ColorDrawable(Color.BLACK)
+        style.paint(this) { background = ColorDrawable(style.appearance.fill(0)) }
         addView(actions, LayoutParams(LayoutParams.WRAP_CONTENT, 0, Gravity.CENTER))
         addAction("Apps", R.drawable.ic_apps, "monitor-taskbar-apps", openApps)
         addAction("Controls", R.drawable.ic_controls, "monitor-taskbar-controls", openControls)

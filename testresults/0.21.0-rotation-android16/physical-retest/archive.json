@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "9e4984287cd25c232c1c7984ed2e3c45e6a504ae8c6b99fbcd4ec36d277d4617",
+  "archive_bytes": 1151,
+  "file_count": 1,
+  "raw_bytes": 1006,
+  "created_utc": "2026-12-10T14:23:49.938234+00:00",
+  "context": {
+    "scope": "Android 16 Xiaomi hardware: live left and right Split rotation and crash buffer. No personal screen captures.",
+    "packaging_commit": "b18252f2a67df60135ab8421a1acdee4bc99ec05",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\0.21.0-rotation-android16-physical\\evidence.zip"
+  }
+}

@@ -48,7 +48,9 @@ Device tests and supervisor-wrapped host commands print an attach command for th
    centered and **Back** right. Tap Info for an illustrated gesture quick reference.
    The touchpad arrow fades after five idle seconds and returns on pad input.
    Adjust it in **Settings → Input → Pointer size**.
-   **Settings → App settings → Choose an app** edits its launch orientation and scrolling, even before it opens.
+   In Split, two-finger scroll targets the app under the pointer. Tap a pane to
+   select it for typing and Back. **Settings → App settings → Choose an app**
+   edits its launch orientation, scroll mode, and speed before it opens.
 4. On the monitor, swipe inward from either side for Back, up from the bottom for
    Apps, or down from the top for Controls. On modern Android start just inside
    system-bar areas. Monitor search supports local keys and hardware editing
@@ -57,6 +59,8 @@ Device tests and supervisor-wrapped host commands print an attach command for th
 5. **Settings** shows the installed version/build, resolution/UI DPI, input options,
    profiles, Shizuku setup and an offline **User guide** with illustrated gestures,
    rotation/split diagrams and step-by-step help.
+   **Appearance** follows Android or sets a fixed theme on both screens.
+   Choose Dim dark or Dark under **When system is dark**.
    **Diagnostic log** has current context and Copy/Share/Clear; sharing opens on the phone.
    **Device capabilities** explains current readiness and observed results; Refresh
    reads metadata without changing the desktop. Diagnostic log includes this report.
@@ -89,7 +93,9 @@ Device tests and supervisor-wrapped host commands print an attach command for th
    ratio, Swap, and fullscreen controls. Use **Rotate** to change monitor
    orientation or rotate an app in Split. Save launch preferences in **App settings**.
 
-**Audio** chooses a connected output for this session, or **System default** to
+**Levels** (Settings → **Display & Audio**) dims the external desktop until Stop.
+On supported Android 13+ routes, adjust Android media volume or mute. These
+changes stay after Stop. Choose an output for this session or **System default** to
 release the override. This changes the phone-wide default media route; calls and
 app-specific outputs may differ. Availability depends on Android/OEM privileges.
 If only System is shown with an unavailable explanation, use Android's or the

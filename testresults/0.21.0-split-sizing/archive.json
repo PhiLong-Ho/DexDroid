@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "32ccd63e16162d55084d7aa8ebbe369ab558dcff2d110f00e0eed4c072c17fc9",
+  "archive_bytes": 1036746,
+  "file_count": 146,
+  "raw_bytes": 6053642,
+  "created_utc": "2026-12-09T16:53:33.652610+00:00",
+  "context": {
+    "scope": "Private Xiaomi Android 16 physical HDMI sizing and controller checks, Android 11 emulator UI, monitor, workspace and focused Split, host checks and retained failed attempts.",
+    "packaging_commit": "b18252f2a67df60135ab8421a1acdee4bc99ec05",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\0.21.0-split-sizing\\evidence.zip"
+  }
+}

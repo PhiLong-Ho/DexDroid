@@ -15,7 +15,11 @@ import java.util.function.BooleanSupplier
 /** Product session, real shell IPC, native cross-UID fixture and actual display input. */
 class SplitAcceptance
 @JvmOverloads
-constructor(private val runner: Instrumentation?, private val navigationOnly: Boolean = false) {
+constructor(
+    private val runner: Instrumentation?,
+    private val navigationOnly: Boolean = false,
+    private val followUpOnly: Boolean = false,
+) {
     private val results: StringBuilder = StringBuilder()
     private var session: SessionService? = null
     private var phone: MainActivity? = null
@@ -2742,8 +2746,18 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             "installed app available in settings even before launch",
         )
         capture("phone-named-app-profile", false)
+        val original = current.appProfile("dev.dexdroid")
+        clickPhoneMenu("phone-profile-orientation-open")
         clickPhoneMenu("phone-profile-orientation.1")
+        clickPhoneMenu("phone-profile-scroll-open")
         clickPhoneMenu("phone-profile-scroll-swipe")
+        clickPhoneMenu("phone-profile-scroll-speed-0")
+        capture("phone-named-app-scrolling", false)
+        clickPhoneMenu("phone-menu-up")
+        check(
+            current.appProfile("dev.dexdroid") == original,
+            "profile child edits stay in the named draft until Save",
+        )
         clickPhoneMenu("phone-profile-save")
         check(
             current.activePackage == before,
@@ -2751,7 +2765,8 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
         )
         check(
             current.appProfile("dev.dexdroid").orientation == AppOrientation.PORTRAIT &&
-                current.appProfile("dev.dexdroid").swipe,
+                current.appProfile("dev.dexdroid").swipe &&
+                current.appProfile("dev.dexdroid").speed == .2f,
             "offline orientation and swipe saved for the chosen package",
         )
         runner!!.runOnMainSync { current.resetAppProfile("dev.dexdroid") }
@@ -2767,6 +2782,44 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
         val otherTask = DeviceTestSupport.nativeInputTask(runner, other, otherComponent)
         val otherSize = box(1)
         check(otherTask >= 0, "other pane has a native task")
+
+        val originalRatio = workspace.state().ratio
+        runner!!.runOnMainSync { workspace.ratio(.5f) }
+        ready("left/right layout uses a 50/50 split for portrait fill")
+        runner!!.runOnMainSync {
+            check(
+                workspace.rotateApp(0, fixture, AppOrientation.PORTRAIT),
+                "explicit Portrait applied to a half pane",
+            )
+        }
+        await({ !workspace.paneChanging() }, "explicit Portrait geometry settles")
+        ready("native portrait buffer matches its half-pane geometry")
+        val half = box(0)
+        val portrait = workspace.dimensions(0, current.appWidth(), current.appHeight(), false)!!
+        check(
+            half.width < half.height &&
+                portrait.x == half.x &&
+                portrait.y == half.y &&
+                portrait.width == half.width &&
+                portrait.height == half.height,
+            "explicit Portrait fills the 50/50 pane just like Follow pane",
+        )
+        nativeReady()
+        val edgeWheel = state!!.getInt("appWheelEvents")
+        pointer(
+            MotionEvent.ACTION_SCROLL,
+            physical(half.x + 12f, half.y + 12f),
+            InputDevice.SOURCE_MOUSE,
+            -1f,
+        )
+        await(
+            { state!!.getInt("appWheelEvents") > edgeWheel },
+            "formerly barred portrait edge reaches the actual app",
+        )
+        capture("monitor-explicit-portrait-fill", true)
+        runner!!.runOnMainSync { workspace.ratio(originalRatio) }
+        ready("original split ratio restored after portrait fill verification")
+
         runner!!.runOnMainSync { workspace.select(1) }
         menu("rotation")
         clickPhoneMenu("phone-pane-rotate-0")
@@ -2812,6 +2865,25 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
         tap(physical(fitted.x + 10f, box(0).y + 12f), InputDevice.SOURCE_TOUCHSCREEN)
         check(state!!.getInt("clicks") == clicks + 1, "fitted bars do not pass taps to the app")
         capture("monitor-split-flipped-app", true)
+
+        openModeLauncher(false)
+        val cancelledTarget = launchButton(false, 1)!!
+        runner!!.runOnMainSync {
+            val picker = phoneDialog()!!
+            check(cancelledTarget.performLongClick(), "phone long click is consumed")
+            check(
+                phoneDialog() === picker && cancelledTarget.isAttachedToWindow,
+                "phone destination stays attached through native long-click feedback",
+            )
+            picker.dismiss()
+        }
+        runner!!.waitForIdleSync()
+        runner!!.runOnMainSync {
+            check(
+                phoneDialog() == null && current.appSelectionBox() == null,
+                "dismissing the picker before long-click navigation leaves it closed",
+            )
+        }
 
         openModeLauncher(false)
         val phoneTarget = launchButton(false, 1)
@@ -2912,7 +2984,7 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
         launch(fixture)
         paneOrientationRejectsPreviousOwner(workspace, fixture)
         scrollEditorRejectsChangedPane(current, workspace)
-        splitPhoneSwipeUsesSelectedProfile(current, workspace, fixture.packageName)
+        splitPhoneScrollFollowsPointer(current, workspace, fixture.packageName)
         runner!!.runOnMainSync { workspace.select(1) }
     }
 
@@ -3009,7 +3081,7 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
         }
     }
 
-    private fun splitPhoneSwipeUsesSelectedProfile(
+    private fun splitPhoneScrollFollowsPointer(
         current: SessionService,
         workspace: SplitWorkspace,
         neighborPackage: String,
@@ -3030,8 +3102,7 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
         val lastUp = InputTestActivity.lastUpDownTime
         val neighborMoves = state!!.getInt("moves")
         val divider = workspace.state().ratio
-        val selectedHeight =
-            workspace.dimensions(1, current.appWidth(), current.appHeight(), false)!!.height
+        val swipeContent = workspace.dimensions(1, current.appWidth(), current.appHeight(), false)!!
         try {
             runner!!.runOnMainSync {
                 prefs
@@ -3042,14 +3113,13 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                     .putFloat("scrollSpeed.$neighborPackage", 1f)
                     .putBoolean("reverseScroll", false)
                     .apply()
-                workspace.select(1)
-                val neighbor = box(0)
-                current.cx = neighbor.x + neighbor.width / 2f
-                current.cy = neighbor.y + neighbor.height / 2f
+                workspace.select(0)
+                current.cx = swipeContent.x + swipeContent.width * .4f
+                current.cy = swipeContent.y + swipeContent.height * .4f
                 check(
-                    current.activePackage == selectedPackage &&
-                        neighbor.contains(current.cx, current.cy),
-                    "Swipe 20 percent is selected while the pointer rests over the other app",
+                    current.activePackage == neighborPackage &&
+                        swipeContent.contains(current.cx, current.cy),
+                    "the pointer rests on the Swipe app while Wheel app stays selected",
                 )
             }
             fun event(action: Int, y: Float, count: Int) {
@@ -3057,11 +3127,11 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                     Array<FloatArray?>(count) { index -> floatArrayOf(300f + index * 200f, y) }
                 multi(action, IntArray(count) { it }, points, pad)
             }
-            fun beginScroll() {
+            fun beginScroll(y: Float = 360f) {
                 event(MotionEvent.ACTION_DOWN, 300f, 1)
                 event(MotionEvent.ACTION_POINTER_DOWN or (1 shl 8), 300f, 2)
                 Thread.sleep(25)
-                event(MotionEvent.ACTION_MOVE, 360f, 2)
+                event(MotionEvent.ACTION_MOVE, y, 2)
             }
 
             fun endScroll(y: Float) {
@@ -3073,16 +3143,33 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             endScroll(360f)
             await(
                 { InputTestActivity.lastUpDownTime != lastUp },
-                "selected pane receives the complete phone swipe",
+                "pointed pane receives the complete phone swipe",
             )
-            val expectedY = selectedHeight / 2f + 60f * 2f * .2f
+            val expectedY = swipeContent.height * .4f + 60f * 2f * .2f
             check(
                 kotlin.math.abs(InputTestActivity.lastUpY - expectedY) < 2f &&
-                    workspace.selected() == 1 &&
+                    workspace.selected() == 0 &&
                     state!!.getInt("moves") == neighborMoves &&
                     workspace.state().ratio == divider,
-                "selected pane keeps its own swipe speed and the neighboring pane receives no swipe",
+                "pointed app uses its swipe speed without switching away from the selected app",
             )
+
+            val upAfterSwipe = InputTestActivity.lastUpDownTime
+            val cancelAfterSwipe = InputTestActivity.cancelEvents
+            runner!!.runOnMainSync {
+                current.cy = (swipeContent.y + swipeContent.height - 2).toFloat()
+            }
+            beginScroll(336f)
+            endScroll(336f)
+            await(
+                { InputTestActivity.cancelEvents > cancelAfterSwipe },
+                "short Split swipe sends CANCEL instead of a tap",
+            )
+            check(
+                InputTestActivity.lastUpDownTime == upAfterSwipe,
+                "short Split swipe has no native UP",
+            )
+            runner!!.runOnMainSync { current.cy = swipeContent.y + swipeContent.height * .4f }
 
             val touchEvents = InputTestActivity.touchEvents
             val cancels = InputTestActivity.cancelEvents
@@ -3090,9 +3177,9 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
             beginScroll()
             await(
                 { InputTestActivity.touchEvents > touchEvents },
-                "selected app holds a native scroll contact",
+                "pointed app holds a native scroll contact",
             )
-            runner!!.runOnMainSync { workspace.select(0) }
+            runner!!.runOnMainSync { workspace.select(1) }
             event(MotionEvent.ACTION_MOVE, 420f, 2)
             endScroll(420f)
             await(
@@ -3106,29 +3193,34 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                     workspace.rotateApp(0, wheelApp, AppOrientation.LANDSCAPE_FLIPPED),
                     "prepare an independently rotated Wheel app",
                 )
-                val other = box(1)
-                current.cx = other.x + other.width / 2f
-                current.cy = other.y + other.height / 2f
             }
             await({ !workspace.paneChanging() }, "rotated Wheel pane finishes resizing")
             nativeReady()
+            val wheelContent =
+                workspace.dimensions(0, current.appWidth(), current.appHeight(), false)!!
+            runner!!.runOnMainSync {
+                workspace.select(1)
+                current.cx = wheelContent.x + wheelContent.width * .4f
+                current.cy = wheelContent.y + wheelContent.height * .35f
+            }
             beginScroll()
             await(
                 { state!!.getInt("appWheelEvents") == neighborWheels + 1 },
-                "only the fresh gesture reaches the newly selected Wheel profile",
+                "only the fresh gesture reaches the pointed Wheel profile",
             )
             check(
                 kotlin.math.abs(state!!.getFloat("appWheelV") + 60f / 35f) < .01f &&
-                    kotlin.math.abs(state!!.getFloat("appWheelX") - state!!.getInt("width") / 2f) <
+                    kotlin.math.abs(state!!.getFloat("appWheelX") - wheelContent.width * .6f) <
                         2f &&
-                    kotlin.math.abs(state!!.getFloat("appWheelY") - state!!.getInt("height") / 2f) <
-                        2f,
-                "rotated selected Wheel uses its own speed with the pointer over the neighbor",
+                    kotlin.math.abs(state!!.getFloat("appWheelY") - wheelContent.height * .65f) <
+                        2f &&
+                    workspace.selected() == 1,
+                "pointed Wheel uses flipped coordinates and its speed while selection stays put",
             )
 
             runner!!.runOnMainSync {
-                workspace.select(1)
                 workspace.select(0)
+                workspace.select(1)
             }
             event(MotionEvent.ACTION_MOVE, 420f, 2)
             endScroll(420f)
@@ -4204,7 +4296,7 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                 state!!.getInt("uid") != android.os.Process.myUid(),
                 "native fixture has independent UID",
             )
-            if (navigationOnly) {
+            if (navigationOnly || followUpOnly) {
                 runner!!.runOnMainSync({ session!!.enableSplit(false) })
                 await(
                     {
@@ -4216,6 +4308,10 @@ constructor(private val runner: Instrumentation?, private val navigationOnly: Bo
                 )
                 runner!!.runOnMainSync({ session!!.split!!.select(1) })
                 launch(ComponentName(context!!, InputTestActivity::class.java!!))
+                if (followUpOnly) {
+                    paneOrientationWorkflow(fixture)
+                    return results.toString()
+                }
                 for (rotation in 0..3) {
                     val r = rotation
                     runner!!.runOnMainSync({ session!!.rotate(r, false) })

@@ -1,7 +1,5 @@
 package dev.dexdroid
 
-import android.content.res.ColorStateList
-import android.graphics.Color
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.Switch
@@ -23,7 +21,7 @@ internal class NativeImePanel(
         row.tag = "$prefix-native-keyboard"
         val labels = LinearLayout(parent.context).apply { orientation = LinearLayout.VERTICAL }
         labels.addView(style.label("Android keyboard on monitor", 14))
-        status.setTextColor(Color.rgb(155, 155, 155))
+        style.muted(status)
         status.setPadding(0, style.dp(4f), 0, 0)
         status.tag = "$prefix-native-keyboard-status"
         status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -31,12 +29,7 @@ internal class NativeImePanel(
         row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
         toggle.tag = "$prefix-native-keyboard-switch"
         toggle.contentDescription = "Android keyboard on monitor"
-        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        toggle.thumbTintList = ColorStateList(states, intArrayOf(Color.WHITE, Color.GRAY))
-        toggle.trackTintList =
-            ColorStateList(states, intArrayOf(Color.rgb(95, 95, 95), Color.rgb(45, 45, 45)))
-        row.addView(toggle, LinearLayout.LayoutParams(style.dp(52f), style.dp(48f)))
-        row.setOnClickListener { toggle.toggle() }
+        style.styleSwitch(toggle)
         toggle.setOnCheckedChangeListener { _, enabled ->
             if (!updating) session.setNativeMonitorKeyboardEnabled(enabled)
         }

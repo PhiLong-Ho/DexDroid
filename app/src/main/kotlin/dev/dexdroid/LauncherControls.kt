@@ -173,8 +173,8 @@ class LauncherControls(
         val row = LinearLayout(style!!.context)
         row.setTag("app." + app.component!!.getPackageName())
         row.setGravity(Gravity.CENTER_VERTICAL)
-        row.setBackground(style!!.surface(18, 8, 40))
-        label.setBackgroundColor(Color.TRANSPARENT)
+        style!!.surfaceOn(row, 18, 8, 40)
+        style!!.paint(label) { setBackgroundColor(Color.TRANSPARENT) }
         label.setMaxLines(3)
         row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
         val vertical = session!!.split!!.state().vertical
@@ -209,14 +209,23 @@ class LauncherControls(
         button.setOnClickListener {
             if (rowRevision == revision && launch(app.component, null, position)) success?.run()
         }
-        val openOrientations = {
-            if (
-                rowRevision == revision &&
-                    current() &&
-                    !session!!.busy &&
-                    session.split?.paneChanging() != true
-            ) {
-                if (!bound) choice = session.beginAppSelection(pane(position), false)
+        fun openOrientations() {
+            if (!button.isAttachedToWindow || rowRevision != revision || !current()) return
+            val origin = choice ?: return
+            val destination = if (bound) origin.pane else pane(position)
+            // Android finishes long-click feedback on this window before we can replace it.
+            button.post {
+                if (
+                    !button.isAttachedToWindow ||
+                        rowRevision != revision ||
+                        choice !== origin ||
+                        !current() ||
+                        session!!.busy ||
+                        session.split?.paneChanging() == true ||
+                        (!bound && pane(position) != destination)
+                )
+                    return@post
+                if (!bound) choice = session.beginAppSelection(destination, false)
                 choice?.let {
                     holdPreview = true
                     session.previewAppSelection(it, true)

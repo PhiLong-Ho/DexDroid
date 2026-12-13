@@ -1,0 +1,58 @@
+{
+  "scope": "Author-inspected Android 16 emulator captures. Four monitor rotations for Skadi and Follow system. Private local evidence. Golden approval pending.",
+  "product_apk_sha256": "fcfe35693efd774047234da77a2558ecc90e85c73b610cb6b4ab156a1ecd9c3e",
+  "runs": [
+    {
+      "suite": "appearance",
+      "run_id": "20261212T170025.566676Z",
+      "archive_descriptor": "../../testresults/0.21.0-system-theme/archive.json",
+      "archive_sha256": "fba67ee94aa95ac2d66091e2be8179cbba581dbabe4263a0d1fba22acf9a4be6",
+      "captures": [
+        {
+          "path": "20261212T170025.566676Z/appearance/menu-text-acceptance/appearance-3-r0.png",
+          "sha256": "687ad12bbed652331c244661af7dd86b506be21c361847b9f8a8352b924a4807"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/menu-text-acceptance/appearance-3-r1.png",
+          "sha256": "fe374aba6444a1563197482029157d058080e257447be1971a84663804247029"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/menu-text-acceptance/appearance-3-r2.png",
+          "sha256": "f538c9bdcf371fe01285de37b0d9d262066821d5d3004a2be46ee7dc1aad8297"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/menu-text-acceptance/appearance-3-r3.png",
+          "sha256": "e11fbb8adbcf8cf295176295fb57dcd740ecfea4751610e3689b787d07626592"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/menu-text-acceptance/appearance-system-r0.png",
+          "sha256": "66df86a80bec89633cd2eb31a7c439e448477a8e33e426cf82e8cb988ca1f281"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/menu-text-acceptance/appearance-system-r1.png",
+          "sha256": "4fca428b7eb776e7550563b8605db304e2289c986d1c376d63bc0b00bebc2f6f"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/menu-text-acceptance/appearance-system-r2.png",
+          "sha256": "5f8b26dc4eea65e1292d17b665b29b9020ee2959b0fd6a5c59a1b98ae425f15f"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/menu-text-acceptance/appearance-system-r3.png",
+          "sha256": "a60d517a9b776c48a6b4ef5d8f11cb1faf7abc71066c0d5a25abadb22e66d7e6"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/menu-text-acceptance/follow-night.png",
+          "sha256": "aab0a3f449b23d627150aff0f13ffc2896c1deab8cfe629c0ff091fde06c8a74"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/submenu-acceptance/phone-appearance-3.png",
+          "sha256": "2411f744163e464ee99713e4b410e587bfc0bc399d51fc3346ca08b362211606"
+        },
+        {
+          "path": "20261212T170025.566676Z/appearance/submenu-acceptance/phone-appearance-system.png",
+          "sha256": "f903988d64fe2dba694b2ba245bb9bf3732f230f3a82e0470e46754b2768c0d1"
+        }
+      ]
+    }
+  ]
+}

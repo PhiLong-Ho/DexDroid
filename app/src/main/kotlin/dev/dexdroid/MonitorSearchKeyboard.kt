@@ -1,7 +1,6 @@
 package dev.dexdroid
 
 import android.content.Context
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -93,7 +92,6 @@ class MonitorSearchKeyboard(
         key.setTag("monitor-key-" + name!!)
         key.setText(label)
         key.setTextSize((if (label!!.length > 2) 11 else 14).toFloat())
-        key.setTextColor(Color.WHITE)
         key.setAllCaps(false)
         key.setGravity(Gravity.CENTER)
         key.setMinWidth(0)
@@ -103,7 +101,7 @@ class MonitorSearchKeyboard(
         key.setPadding(0, 0, 0, 0)
         key.setFocusable(false)
         key.setFocusableInTouchMode(false)
-        key.setBackground(style!!.ripple(style!!.surface(20, 5, 45)))
+        style!!.paint(key) { paintKey(this, name == "shift" && shifted) }
         key.setContentDescription(label)
         val lp = LinearLayout.LayoutParams(0, -1, weight)
         lp.setMargins(style!!.dp(1f), style!!.dp(2f), style!!.dp(1f), style!!.dp(2f))
@@ -139,11 +137,14 @@ class MonitorSearchKeyboard(
             letter!!.setText(if (enabled) value.uppercase(Locale.ROOT!!) else value)
             letter!!.setContentDescription(letter!!.getText())
         }
-        shiftButton!!.setTextColor(if (enabled) Color.BLACK else Color.WHITE)
-        shiftButton!!.setBackground(
-            style!!.ripple(style!!.surface(if (enabled) 245 else 20, 5, 45))
-        )
+        paintKey(shiftButton!!, enabled)
         shiftButton!!.setContentDescription("Shift, " + (if (enabled) "on" else "off"))
+    }
+
+    private fun paintKey(key: Button, selected: Boolean) {
+        val palette = style!!.appearance
+        key.setTextColor(if (selected) palette.onSelection else palette.foreground)
+        key.background = style!!.ripple(style!!.surface(if (selected) 245 else 20, 5, 45))
     }
 
     private fun space() {

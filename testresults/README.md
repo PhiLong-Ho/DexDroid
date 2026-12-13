@@ -21,4 +21,10 @@ Launch feedback: [0.16.1-dev Android11 scoped checks and audio finding](0.16.1-d
 Device capabilities: [0.16.1-dev Android11 phone/monitor acceptance](0.16.1-dev/device-capabilities/summary.md).
 Release0.17.0: [Xiaomi Android16 and Android17 emulator focused acceptance](0.17.0/compatibility/summary.md).
 Release0.19.0: [current Xiaomi input/UI/monitor acceptance, host outcomes and remaining gaps](0.19.0/summary.md).
+Split sizing follow-up: [Xiaomi Android 16 checks and Android 11 emulator acceptance](0.21.0-split-sizing/summary.md).
+Rotation hold crash: [Xiaomi Android 16 native holds and emulator regression](0.21.0-rotation-hold/summary.md).
+Appearance and concise help: [Android 16 emulator](0.21.0-appearance/summary.md)
+and [Xiaomi 14 hardware verification](0.21.0-appearance-physical/summary.md).
+[Follow system and Skadi](0.21.0-system-theme/summary.md) covers live night
+changes and Android 11 and 16 installations.
 Device captures and dumps remain private; descriptors do not imply upload.

@@ -17,6 +17,8 @@ constructor(
     private val paint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val style: ControllerStyle?
     private var backdrop: Shader? = null
+    private var edgeColor = Color.rgb(28, 28, 28)
+    private var markColor = Color.rgb(96, 96, 96)
     private val apps: ImageButton
 
     init {
@@ -29,9 +31,9 @@ constructor(
         apps.setTag(appTag)
         apps.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
         apps.setPadding(style!!.dp(22f), style!!.dp(22f), style!!.dp(22f), style!!.dp(22f))
-        apps.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
-        apps.setBackground(style!!.ripple(style!!.surface(18, 24, 45)))
+        style!!.surfaceOn(apps, 18, 24, 45, clickable = true)
         addView(apps, FrameLayout.LayoutParams(style!!.dp(76f), style!!.dp(76f), Gravity.CENTER))
+        style!!.paint(this) { updateBackdrop(width, height) }
     }
 
     /** Keep the idle background and its input surface when only the launcher is hidden. */
@@ -41,16 +43,25 @@ constructor(
 
     protected override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        updateBackdrop(w, h)
+    }
+
+    private fun updateBackdrop(w: Int, h: Int) {
+        val palette = style!!.appearance
+        edgeColor = palette.border(28)
+        markColor = palette.secondary(96)
+        if (w <= 0 || h <= 0) return
         backdrop =
             LinearGradient(
                 0f,
                 0f,
                 w.toFloat(),
                 h.toFloat(),
-                intArrayOf(Color.rgb(7, 7, 7), Color.rgb(19, 19, 19)),
+                intArrayOf(palette.fill(7), palette.fill(19)),
                 null,
                 Shader.TileMode.CLAMP,
             )
+        invalidate()
     }
 
     protected override fun onDraw(canvas: Canvas) {
@@ -60,7 +71,7 @@ constructor(
         canvas.drawRect(0f, 0f, getWidth().toFloat(), getHeight().toFloat(), paint)
         paint.setShader(null)
         // Sparse architectural lines keep the first-launch surface calm and monochrome.
-        paint.setColor(Color.rgb(28, 28, 28))
+        paint.color = edgeColor
         paint.setStrokeWidth(style!!.dp(1f).toFloat())
         val inset = style!!.dp(32f).toFloat()
         val line = Math.min(getWidth(), getHeight()) * .16f
@@ -80,7 +91,7 @@ constructor(
             getHeight().toFloat() - inset - line,
             paint,
         )
-        paint.setColor(Color.rgb(96, 96, 96))
+        paint.color = markColor
         paint.setTextSize(style!!.dp(12f).toFloat())
         paint.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL))
         paint.setTextAlign(Paint.Align.CENTER)

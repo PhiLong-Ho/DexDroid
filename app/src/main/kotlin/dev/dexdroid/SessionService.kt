@@ -3,6 +3,7 @@ package dev.dexdroid
 import android.app.*
 import android.content.*
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.*
 import android.hardware.display.*
 import android.os.*
@@ -64,6 +65,53 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
     private val main: Handler = Handler(Looper.getMainLooper()!!)
     internal var pointerSize = PointerSize.DEFAULT
         private set
+
+    internal fun fixedAppearance(): ControllerAppearance? =
+        ControllerAppearance.fromStored(prefs?.getString(ControllerAppearance.KEY, null))
+
+    internal fun appearanceSummary(): String =
+        fixedAppearance()?.title ?: "Follow system · ${ControllerAppearance.read(this).title}"
+
+    internal fun nightAppearance(): ControllerAppearance =
+        ControllerAppearance.nightChoice(prefs?.getString(ControllerAppearance.NIGHT_KEY, null))
+
+    internal fun setNightAppearance(selected: ControllerAppearance) {
+        val preferences = prefs ?: return
+        if (
+            fixedAppearance() != null ||
+                selected !in ControllerAppearance.nightChoices ||
+                selected == nightAppearance()
+        )
+            return
+        preferences.edit().putString(ControllerAppearance.NIGHT_KEY, selected.name).apply()
+        refreshAppearance()
+    }
+
+    internal fun setAppearance(selected: ControllerAppearance?) {
+        val preferences = prefs ?: return
+        if (fixedAppearance() == selected) return
+        preferences
+            .edit()
+            .putString(ControllerAppearance.KEY, selected?.name ?: ControllerAppearance.SYSTEM)
+            .apply()
+        refreshAppearance()
+    }
+
+    private var systemNight = false
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val night = ControllerAppearance.isNight(newConfig.uiMode)
+        if (night == systemNight) return
+        systemNight = night
+        if (fixedAppearance() == null) refreshAppearance()
+    }
+
+    private fun refreshAppearance() {
+        split?.refreshAppearance()
+        listener?.changed()
+        monitor?.shell?.refresh()
+    }
 
     internal fun setPointerSize(size: PointerSize) {
         if (pointerSize == size) return
@@ -551,7 +599,21 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
 
     internal fun audioState(): SessionAudioState = sessionAudio.state
 
-    internal fun chooseAudio(key: String) = sessionAudio.select(key)
+    internal val levels = SessionLevels(this, main, sessionAudio)
+    internal var monitorDimming = 0
+        private set
+
+    internal fun dimMonitor(percent: Int) {
+        if (id < 0) return
+        monitorDimming = percent.coerceIn(0, MediaLevel.MAX_DIM)
+        monitor?.frame?.foreground?.alpha = MediaLevel.alpha(monitorDimming)
+        levels.publish()
+    }
+
+    internal fun chooseAudio(key: String) {
+        levels.invalidate()
+        sessionAudio.select(key)
+    }
 
     internal fun refreshAudio() = sessionAudio.refresh()
 
@@ -701,6 +763,8 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
     public override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences("desktop", 0)
+        systemNight =
+            ControllerAppearance.isNight(applicationContext.resources.configuration.uiMode)
         pointerSize = PointerSize.fromPreference(prefs?.getString("pointerSize", null))
         val receipt = prefs!!.getString("debuggingOffReceipt", null)
         if (receipt != null)
@@ -1888,6 +1952,13 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
 
     internal fun appProfile(pkg: String): AppPreferences = AppPreferences.read(prefs!!, pkg)
 
+    internal fun singleLaunchAngle(pkg: String): Int {
+        val profile = appProfile(pkg)
+        return profile.orientation?.singleRotation(baseW, baseH, defaultRotation)
+            ?: profile.legacyRotation
+            ?: defaultRotation
+    }
+
     internal fun launchOrientationLabel(
         component: ComponentName,
         legacyLabels: Array<out String?>,
@@ -1900,8 +1971,13 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
             ?: if (split == null) "Session orientation" else "Follow pane"
     }
 
-    internal fun saveAppProfile(pkg: String, profile: AppPreferences) {
-        AppPreferences.save(prefs!!, pkg, profile)
+    internal fun saveAppProfile(
+        pkg: String,
+        orientation: AppOrientation?,
+        swipe: Boolean?,
+        speed: Float?,
+    ) {
+        AppPreferences.save(prefs!!, pkg, orientation, swipe, speed)
         report("Saved app settings")
     }
 
@@ -2112,55 +2188,77 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         main.postAtTime(expiry, deadline)
     }
 
-    open fun wheel(dx: Float, dy: Float) = wheelWithSpeed(dx, dy, scrollSpeed())
+    internal data class PhoneScroll(
+        val profile: AppPreferences,
+        val x: Float,
+        val y: Float,
+        val workspace: SplitWorkspace?,
+        val target: SplitWorkspace.ScrollTarget?,
+        val shell: MonitorShell?,
+        val current: () -> Boolean,
+    )
 
-    internal fun phoneScrollOwner(): () -> Boolean {
+    internal fun capturePhoneScroll(): PhoneScroll? {
+        if (id < 0 || busy || physicalMonitorInputActive()) return null
         val display = id
+        val sessionGeneration = generation
         val workspace = split
-        val packageName = activePackage
-        val selectedOwner = workspace?.selectedScrollOwner()
-        return {
-            id == display &&
-                split === workspace &&
-                activePackage == packageName &&
-                (selectedOwner?.invoke() ?: true)
-        }
-    }
-
-    internal fun phoneSwipeAnchor(): Pair<Float, Float>? {
-        val workspace = split
-        return if (workspace == null || monitor?.shell?.hit(cx, cy) == true) cx to cy
-        else workspace.selectedScrollAnchor(cx, cy)
-    }
-
-    internal fun wheelWithSpeed(dx: Float, dy: Float, speed: Float) {
-        if (id < 0 || busy || physicalMonitorInputActive() || worker.getQueue()!!.size > 32) return
-        if (split != null) {
-            showTouchpadPointer()
-            if (
-                (monitor != null &&
-                    monitor!!.shell != null &&
-                    monitor!!.shell!!.wheel(cx, cy, dx * speed, dy * speed))
-            )
-                return
-            split!!.wheel(dx, dy, speed)
-            return
-        }
-        val target = id
+        val scrollGeneration = workspace?.phoneScrollGeneration
         val x = cx
         val y = cy
+        val shell = monitor?.shell?.takeIf { it.hit(x, y) }
+        val target =
+            if (shell == null && workspace != null) {
+                workspace.scrollTarget(x, y) ?: return null
+            } else null
+        val pkg = activePackage.orEmpty()
+        return PhoneScroll(appProfile(target?.pkg ?: pkg), x, y, workspace, target, shell) {
+            generation == sessionGeneration &&
+                id == display &&
+                split === workspace &&
+                !busy &&
+                !physicalMonitorInputActive() &&
+                workspace?.phoneScrollGeneration == scrollGeneration &&
+                monitor?.shell?.takeIf { it.hit(x, y) } === shell &&
+                (target?.current?.invoke() ?: (activePackage.orEmpty() == pkg))
+        }
+    }
+
+    open fun wheel(dx: Float, dy: Float) {
+        capturePhoneScroll()?.let { wheelGesture(it, dx, dy) }
+    }
+
+    internal fun swipeGesture(gesture: PhoneScroll, action: Int, x: Float, y: Float) {
+        if (!gesture.current()) return
+        val target = gesture.target
+        if (target == null) {
+            touch(action, floatArrayOf(x), floatArrayOf(y))
+        } else {
+            updateRelayPointerHold(action)
+            showTouchpadPointer()
+            gesture.workspace!!.phoneTouch(action, floatArrayOf(x), floatArrayOf(y), target.pane)
+        }
+    }
+
+    internal fun wheelGesture(gesture: PhoneScroll, dx: Float, dy: Float) {
+        if (!gesture.current() || worker.getQueue()!!.size > 32) return
+        val horizontal = dx * gesture.profile.speed
+        val vertical = dy * gesture.profile.speed
+        val x = gesture.x
+        val y = gesture.y
         showTouchpadPointer()
-        if (
-            (monitor != null &&
-                monitor!!.shell != null &&
-                monitor!!.shell!!.wheel(x, y, dx * speed, dy * speed))
-        )
+        if (gesture.shell?.wheel(x, y, horizontal, vertical) == true) return
+        val paneTarget = gesture.target
+        if (paneTarget != null) {
+            gesture.workspace!!.wheel(paneTarget, x, y, horizontal, vertical)
             return
+        }
         if (!viewport().containsApp(x, y)) return
+        val display = id
         val observation = syncCapabilityOwner()
         queue({ s ->
             try {
-                s!!.scroll(target, x, y, dx * speed, dy * speed)
+                s!!.scroll(display, x, y, horizontal, vertical)
                 observeCapabilityInput(
                     observation,
                     DeviceCapabilities.InputObservation.SCROLL_ACCEPTED,
@@ -2927,12 +3025,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         val launchDisplay = id
         val launchBridge = bridge
         val scope = LaunchScope(launchGeneration, launchDisplay, launchBridge)
-        val profile = appProfile(packageName)
-        val selected =
-            oneTime
-                ?: profile.orientation?.singleRotation(baseW, baseH, defaultRotation)
-                ?: profile.legacyRotation
-                ?: defaultRotation
+        val selected = oneTime ?: singleLaunchAngle(packageName)
         notifyUi()
         fun dispatch(configurationError: String? = null) {
             worker.execute {
@@ -3167,6 +3260,8 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
     private fun releaseRetainedWorkspace() {
         if (workspaceRetainedGeneration != generation || id >= 0 || monitor != null) return
         workspaceRetainedGeneration = null
+        monitorDimming = 0
+        levels.invalidate()
         sessionAudio.end()
         if (sessionWakeLock?.isHeld == true) sessionWakeLock!!.release()
         stopForeground(true)
@@ -3459,7 +3554,11 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         retireLaunchFeedback()
         val cleanup = Cleanup()
         val retiredDisplay = id
-        if (!retainForWorkspace) sessionAudio.end()
+        levels.invalidate()
+        if (!retainForWorkspace) {
+            monitorDimming = 0
+            sessionAudio.end()
+        }
         val hadSplit = split != null
         cancelAppSelection()
         cancelMonitorStartupDeadline()
@@ -3592,6 +3691,7 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
         autoStartRequested = false
         appCatalog!!.close()
         stopDesktop()
+        levels.invalidate()
         sessionAudio.close()
         nativeIme.close()
         displays!!.unregisterDisplayListener(this)
@@ -3737,6 +3837,10 @@ open class SessionService : Service(), DisplayManager.DisplayListener {
             frame = FrameLayout(getContext())
             frame!!.setClipChildren(false)
             frame!!.setBackgroundColor(Color.BLACK)
+            frame!!.foreground =
+                android.graphics.drawable.ColorDrawable(Color.BLACK).apply {
+                    alpha = MediaLevel.alpha(monitorDimming)
+                }
             texture = TextureView(getContext())
             texture!!.setSurfaceTextureListener(this)
             desktopLayer = FrameLayout(getContext())

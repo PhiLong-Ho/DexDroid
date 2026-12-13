@@ -25,35 +25,32 @@ internal class WorkspaceShortcutPanel(
     private val clear: View
 
     init {
+        status.tag = "$prefix-workspace-status"
+        style.readingSpacing(status)
+        status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        parent.addView(status)
         style.readingHeading(parent, "Current workspace", R.drawable.ic_layout)
         current.tag = "$prefix-workspace-current"
         style.readingSpacing(current)
         parent.addView(current)
-        save =
-            action(parent, saveTitle, "Capture the current apps, layout and rotation", "save") {
-                session.workspaceShortcut.save()
-            }
+        save = action(parent, saveTitle, "", "save") { session.workspaceShortcut.save() }
         style.readingHeading(parent, "Saved workspace", R.drawable.ic_save)
         saved.tag = "$prefix-workspace-saved"
         style.readingSpacing(saved)
         parent.addView(saved)
-        restore =
-            action(
+        val warning =
+            style.paragraph(
                 parent,
-                style.label("Restore workspace", 14),
-                "Replace the current monitor arrangement with the saved one",
-                "restore",
-            ) {
+                "Restoring replaces the current apps and layout, including empty panes.",
+            )
+        warning.tag = "$prefix-workspace-warning"
+        restore =
+            action(parent, style.label("Restore workspace", 14), "", "restore") {
                 val owner = session.workspaceShortcut
                 if (owner.saved != null && !owner.busy) owner.request()
             }
         pin =
-            action(
-                parent,
-                style.label("Add to phone Home screen", 14),
-                "Phone launcher may ask for confirmation",
-                "pin",
-            ) {
+            action(parent, style.label("Add to phone Home screen", 14), "", "pin") {
                 val context = parent.context
                 if (prefix == "phone" && context is Activity) session.workspaceShortcut.pin(context)
                 else
@@ -74,26 +71,11 @@ internal class WorkspaceShortcutPanel(
             action(
                 parent,
                 style.label("Clear saved workspace", 14),
-                "Cancel pending restoration; keep the current arrangement",
+                "Keeps the current workspace",
                 "clear",
             ) {
                 session.workspaceShortcut.clear()
             }
-        style.readingHeading(parent, "Before restoring")
-        val warning =
-            style.paragraph(
-                parent,
-                "Restoring replaces the current monitor arrangement, including panes saved as empty. Apps reopen or resume normally; their internal pages and unsaved content are not saved.",
-            )
-        warning.tag = "$prefix-workspace-warning"
-        style.paragraph(
-            parent,
-            "Resolution/DPI follow the connected monitor profile. Audio and scroll settings stay independent.",
-        )
-        status.tag = "$prefix-workspace-status"
-        style.readingSpacing(status)
-        status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        parent.addView(status)
         refresh()
     }
 
@@ -116,7 +98,7 @@ internal class WorkspaceShortcutPanel(
         row.isFocusable = true
         val labels = LinearLayout(parent.context).apply { orientation = LinearLayout.VERTICAL }
         labels.addView(title)
-        labels.addView(style.label(detail, 12))
+        if (detail.isNotEmpty()) labels.addView(style.readingLabel(detail, 12))
         row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
         row.setOnClickListener { run() }
         return row
@@ -136,10 +118,13 @@ internal class WorkspaceShortcutPanel(
         val snapshot = session.workspaceSnapshot()
         text(
             current,
-            snapshot?.let(owner::currentSummary)
-                ?: "Start a stable workspace with at least one app. Saving is unavailable during transitions or an unknown app state.",
+            snapshot?.let { owner.currentSummary(it, compact = true) }
+                ?: "Open an app and wait for the workspace to settle before saving.",
         )
-        text(saved, owner.saved?.summary() ?: "No workspace saved")
+        text(
+            saved,
+            owner.saved?.let { owner.currentSummary(it, compact = true) } ?: "No workspace saved",
+        )
         text(
             saveTitle,
             if (owner.saved == null) "Save current workspace" else "Update saved workspace",
@@ -153,5 +138,6 @@ internal class WorkspaceShortcutPanel(
         enabled(pin, owner.saved != null && !owner.busy)
         enabled(clear, owner.saved != null || owner.active)
         text(status, owner.message)
+        status.visibility = if (owner.message.isBlank()) View.GONE else View.VISIBLE
     }
 }

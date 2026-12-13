@@ -28,7 +28,7 @@ internal class PointerSizePanel(
             .apply {
                 tag = "$prefix-pointer-size-preview"
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                background = style.surface(42, 8, -1)
+                style.surfaceOn(this, 42, 8, -1)
             }
 
     init {

@@ -204,6 +204,24 @@ class PhoneMenuAcceptance(
 
     @Throws(Exception::class)
     private fun inspect(page: String?) {
+        await(
+            {
+                var laidOut = false
+                main {
+                    val decor = phone?.controllerMenu()?.window?.decorView
+                    val panel = decor?.findViewWithTag<View>("phone-menu-$page")
+                    val title = decor?.findViewWithTag<View>("phone-menu-title")
+                    laidOut =
+                        decor != null &&
+                            !decor.isLayoutRequested &&
+                            decor.rootWindowInsets != null &&
+                            panel?.isLaidOut == true &&
+                            title?.isLaidOut == true
+                }
+                laidOut
+            },
+            "phone submenu completes its first layout: $page",
+        )
         main({
             val panel = root().findViewWithTag<View?>("phone-menu-" + page!!)
             val close = root().findViewWithTag<View?>("phone-menu-close")
@@ -234,7 +252,7 @@ class PhoneMenuAcceptance(
             )
             if (page == "settings")
                 check(
-                    MenuReadabilityAssertions.settings(root()) == 22,
+                    MenuReadabilityAssertions.settings(root()) == 23,
                     "phone Settings labeled vector icons and independent control semantics",
                 )
             val area = Rect()
@@ -489,7 +507,7 @@ class PhoneMenuAcceptance(
                     "Two fingers: pinch to zoom",
                     "Three fingers right: Back",
                     "Scroll: mode and speed for the active app.",
-                    "Pointer: hides after 5 seconds idle. Move or tap to show it; your input still works.",
+                    "Pointer hides after 5 seconds. Move or tap to show it. Your first tap still works.",
                     "Gesture not responding? Settings → Diagnostic log.",
                 )
                 .forEach { value ->
@@ -689,11 +707,14 @@ class PhoneMenuAcceptance(
         }
         nativeBackAttempt = null
         queuedBackOwnership()
+        val previousSpeed = session!!.prefs!!.getFloat("speed", 1.6f)
+        val nextChoice = if (previousSpeed < 1.3f) 1 else 0
+        val nextSpeed = if (nextChoice == 1) 1.6f else 1f
         clickText("Pointer speed")
-        main({ root().findViewWithTag<View?>("phone-pointer-0")!!.performClick() })
+        main({ root().findViewWithTag<View?>("phone-pointer-$nextChoice")!!.performClick() })
         expectPage("settings")
         check(
-            session!!.prefs!!.getFloat("speed", 0f) == 1f,
+            session!!.prefs!!.getFloat("speed", 0f) == nextSpeed,
             "immediate choice returns to Settings with value applied",
         )
         clickText("Diagnostic log")
@@ -709,16 +730,16 @@ class PhoneMenuAcceptance(
         clickText("App settings")
         expectPage("app-settings")
         shot("phone-app-settings")
-        clickText("Scrolling")
+        clickText("Phone scrolling")
         expectPage("scroll")
         up()
         expectPage("app-settings")
-        clickText("Save app settings")
+        clickText("Save current app setup")
         check(
             session!!.prefs!!.getInt("app." + session!!.activePackage!!, -1) == session!!.rotation,
             "Save remains usable in app-specific options",
         )
-        clickText("Reset app settings")
+        clickText("Reset current app settings")
         check(
             !session!!.prefs!!.contains("app." + session!!.activePackage!!),
             "Reset remains usable in app-specific options",
@@ -785,6 +806,128 @@ class PhoneMenuAcceptance(
             },
             "status restores collapsed after evidence capture",
         )
+    }
+
+    internal fun runAppearance(): String {
+        try {
+            appearanceFlow()
+            setupGuideFlow()
+            return results.toString()
+        } finally {
+            main { phone!!.controllerMenu()?.dismiss() }
+        }
+    }
+
+    @Throws(Exception::class)
+    private fun appearanceFlow() {
+        main { description(phone!!.window!!.decorView, "Settings")!!.performClick() }
+        expectPage("settings")
+        main {
+            SettingsSearchAssertions.query(root(), "phone", "skadi", emptySet())
+            SettingsSearchAssertions.query(root(), "phone", "theme", setOf("appearance"))
+        }
+        clickText("Appearance")
+        expectPage("appearance")
+        val owner = phone!!.controllerMenu()
+        val display = session!!.id
+        val host = session!!.monitorShellView()
+        val mode = session!!.monitorShellPage()
+        try {
+            for ((index, theme) in
+                listOf(
+                    1 to ControllerAppearance.DIM,
+                    0 to ControllerAppearance.DARK,
+                    2 to ControllerAppearance.LIGHT,
+                )) {
+                main {
+                    val choice = root().findViewWithTag<RadioButton>("phone-appearance-$index")
+                    choice.performClick()
+                    check(
+                        !root().findViewWithTag<RadioButton>("phone-appearance-system").isChecked &&
+                            (0..2).count {
+                                root()
+                                    .findViewWithTag<RadioButton>("phone-appearance-$it")
+                                    .isChecked
+                            } == 1,
+                        "phone appearance has exactly one checked choice",
+                    )
+                    val canvas =
+                        phone!!.window!!.decorView.findViewWithTag<View>("phone-controller-scroll")
+                    val color = (canvas.background as android.graphics.drawable.ColorDrawable).color
+                    check(
+                        choice.isChecked && color == theme.fill(8),
+                        "phone appearance repaints controller ${theme.title}",
+                    )
+                    check(
+                        phone!!.controllerMenu() === owner &&
+                            session!!.monitorShellView() === host &&
+                            session!!.monitorShellPage() == mode &&
+                            session!!.id == display,
+                        "theme preserves both current windows, monitor page and display",
+                    )
+                    check(
+                        session!!.prefs!!.getString(ControllerAppearance.KEY, null) == theme.name,
+                        "appearance stored by choosing ${theme.title}",
+                    )
+                }
+                Thread.sleep(350)
+                shot("phone-appearance-$index")
+            }
+            main {
+                val follow = root().findViewWithTag<RadioButton>("phone-appearance-system")
+                follow.performClick()
+                val nightGroup = root().findViewWithTag<View>("phone-appearance-night")
+                val nightDark = root().findViewWithTag<RadioButton>("phone-night-DARK")
+                check(nightGroup.isShown, "night choices shown while following")
+                nightDark.performClick()
+                check(
+                    nightDark.isChecked && session!!.nightAppearance() == ControllerAppearance.DARK,
+                    "phone remembers Dark for Android dark mode",
+                )
+                val active = ControllerAppearance.read(phone)
+                check(
+                    follow.isChecked && session!!.fixedAppearance() == null,
+                    "phone follows Android",
+                )
+                val fixed =
+                    root().findViewWithTag<RadioButton>("phone-appearance-${active.ordinal}")
+                fixed.performClick()
+                check(!nightGroup.isShown, "fixed palettes hide the night controls")
+                check(
+                    !follow.isChecked && fixed.isChecked && session!!.fixedAppearance() == active,
+                    "phone stores a manual selection even with identical colors",
+                )
+                follow.performClick()
+                check(
+                    nightGroup.isShown && nightDark.isChecked,
+                    "night palette survives a fixed theme",
+                )
+                root().findViewWithTag<RadioButton>("phone-night-DIM").performClick()
+                check(
+                    follow.isChecked && !fixed.isChecked && session!!.fixedAppearance() == null,
+                    "phone returns to automatic with identical colors",
+                )
+            }
+            Thread.sleep(350)
+            shot("phone-appearance-system")
+            up()
+            expectPage("settings")
+            main {
+                check(
+                    root().findViewWithTag<EditText>("phone-settings-search").text.toString() ==
+                        "theme",
+                    "appearance Up retains Settings query",
+                )
+                check(
+                    text(root(), "Follow system · ${ControllerAppearance.read(phone).title}") !=
+                        null,
+                    "appearance row shows the mode and active palette",
+                )
+            }
+        } finally {
+            main { session!!.setAppearance(ControllerAppearance.DARK) }
+        }
+        close()
     }
 
     @Throws(Exception::class)
@@ -919,6 +1062,7 @@ class PhoneMenuAcceptance(
     @Throws(Exception::class)
     fun run(): String {
         val preferences = HashMap<String?, Any?>(session!!.prefs!!.getAll()!!)
+        main { session!!.setAppearance(ControllerAppearance.DARK) }
         modernRotation = DeviceTestSupport.shell(runner, "wm help")!!.contains("  user-rotation ")
         val previousRotationMode =
             if (modernRotation)
@@ -1100,6 +1244,7 @@ class PhoneMenuAcceptance(
             })
             close()
             navigationFlow()
+            appearanceFlow()
             setupGuideFlow()
             statusRecoveryFlow()
             open("Apps")
@@ -1190,7 +1335,8 @@ class PhoneMenuAcceptance(
             })
             Thread.sleep(100)
             main({
-                val list = root().findViewWithTag<ListView?>("phone-app-list")
+                val source = root()
+                val list = source.findViewWithTag<ListView?>("phone-app-list")
                 check(
                     list!!
                         .getOnItemLongClickListener()!!
@@ -1200,10 +1346,24 @@ class PhoneMenuAcceptance(
                             0,
                             list!!.getItemIdAtPosition(0),
                         ),
-                    "phone app long press opens orientation",
+                    "phone app consumes the long press",
+                )
+                check(
+                    root() === source && list.isAttachedToWindow,
+                    "phone Single picker stays attached during the long-click callback",
                 )
             })
             inspect("app-rotation")
+            runner!!.runOnMainSync {
+                val angles =
+                    (0..3).map {
+                        root().findViewWithTag<android.widget.RadioButton>("phone-once-$it")
+                    }
+                check(
+                    angles.all { it != null } && angles.count { it?.isChecked == true } == 1,
+                    "Single one-time rotation uses four radio rows with a checked default",
+                )
+            }
             shot("phone-app-rotation")
             up()
             expectPage("apps")
@@ -1327,6 +1487,7 @@ class PhoneMenuAcceptance(
                     else if (v is Long) edit!!.putLong(k, (v as Long?)!!)
                 }
                 edit!!.commit()
+                session!!.notifyUi()
                 if (!session!!.busy) session!!.rotate(originalRotation, false)
             })
         }

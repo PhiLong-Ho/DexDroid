@@ -40,6 +40,10 @@ inspect actual task placement.
    the matching app opens fullscreen on the external desktop or failure is reported.
 4. **Given** an app entry, **When** it is held and a one-time orientation is selected, **Then** that
    launch uses the choice without replacing saved preferences.
+   The Single picker shows four radio rows and the effective default selected.
+   Tapping the selected row starts the launch just as tapping another row does.
+   The picker stays attached through native long-press feedback. A hold whose
+   picker or row is dismissed or replaced before navigation opens no chooser.
    A picker opened from a named Layout target or an empty pane keeps the same
    logical destination through this chooser. Up restores search and list position.
 5. **Given** an accepted launch, **When** its worker or desktop startup is pending,

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "dab628ee5dfae4a242a1e6b987a4b7e4097b1f4a99fddafdf7d3d6765deb6892",
+  "archive_bytes": 11770985,
+  "file_count": 206,
+  "raw_bytes": 18053552,
+  "created_utc": "2026-12-12T16:27:54.234238+00:00",
+  "context": {
+    "scope": "Private Xiaomi 14 Android 16 checks on isolated development package, initial install rejection, focus attempt and native input evidence.",
+    "packaging_commit": "b18252f2a67df60135ab8421a1acdee4bc99ec05",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\0.21.0-appearance-physical\\evidence.zip"
+  }
+}

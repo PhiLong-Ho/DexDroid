@@ -21,6 +21,19 @@ or copy whole attempts into tracked feature folders. Existing history stays inta
 Record run/configuration/review scope and archive availability/retention. Run `python tools/check_documentation.py`
 after moving documentation or evidence.
 
+## Keep the private build in sync
+
+Public DexDroid `main` is the source of truth for shared behavior. After each
+feature or fix lands on `main`, carry it and its tests and documentation into
+the private Skadi build. Preserve its theme, animation, assets and private
+packaging when resolving conflicts. Keep Skadi-specific work exclusively in
+the private repository. Never merge private history or assets back into public
+DexDroid.
+
+Verify the shared behavior in both builds and check that private playback
+still works. Record the source revision and any pending sync or verification.
+Apply the existing review and publication rules separately to each repository.
+
 ## Change contract
 
 `main` is protected. Start changes on a feature/chore branch and merge through a

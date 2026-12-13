@@ -161,6 +161,29 @@ cancellation rules.
 
 ```mermaid
 sequenceDiagram
+    participant P as Phone touchpad
+    participant S as SessionService
+    participant W as SplitWorkspace
+    participant A as Pane helper
+    P->>S: Recognize two-finger scroll at current cursor
+    S->>S: Give monitor menus first access
+    S->>W: Resolve occupied pane and its app bounds
+    alt Eligible app content
+        W-->>P: Capture fitted bounds, owner and app profile
+        loop Captured phone scroll
+            P->>W: Forward Swipe or Wheel to the captured pane
+            W->>A: Map input to its native buffer
+        end
+        opt Resize, owner change or input takeover
+            W->>A: Cancel a held Swipe on its original display
+        end
+    else Empty pane, divider or fitted bar
+        W-->>P: Suppress the app gesture
+    end
+```
+
+```mermaid
+sequenceDiagram
     participant UI as Scrolling panel
     participant S as SessionService
     participant P as App preferences

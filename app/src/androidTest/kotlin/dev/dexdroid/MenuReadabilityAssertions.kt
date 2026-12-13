@@ -65,9 +65,10 @@ internal object MenuReadabilityAssertions {
         val views = descendants(root)
         val labels =
             listOf(
-                "Audio output",
+                "Display & Audio",
                 "App settings",
                 "Workspace shortcut",
+                "Appearance",
                 "Shizuku setup",
                 "Turn off Developer Mode",
                 "User guide",
@@ -144,6 +145,8 @@ internal object MenuReadabilityAssertions {
             }
         }
         val text = descendants(root).filterIsInstance<TextView>()
+        val words = Regex("\\S+").findAll(text.joinToString(" ") { it.text.toString() }).count()
+        require(words <= 700) { "Guide exceeds its short-reading target: $words words" }
         require(text.any { it.tag == "guide-step" } && text.any { it.tag == "guide-bullet" }) {
             "Guide procedures/facts must be distinguishable steps and bullet blocks"
         }

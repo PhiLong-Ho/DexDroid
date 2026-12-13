@@ -43,14 +43,24 @@ sequenceDiagram
     participant W as SplitWorkspace
     UI->>S: Save the editor's captured package
     S->>P: Update its named defaults
-    Pad->>S: Capture the selected app and resolve its scroll profile
-    S->>P: Read the selected package defaults
-    S->>W: Capture the pane, selection generation and app generation
-    alt Owner still current
-        Pad->>S: Relay scroll using the captured profile
-        S->>W: After shell hit testing, share fitted content anchor for Swipe and Wheel
-    else Owner changed
-        Pad->>S: Cancel the old contact and await a fresh gesture
+    Pad->>S: Begin scroll at cursor position
+    S->>S: Hit test the monitor shell first
+    alt Cursor on shell
+        S->>S: Route gesture to the visible shell
+    else Split app area
+        S->>W: Find occupied pane with fitted content under cursor
+        W-->>S: Capture package, display, geometry and owner generations or reject
+        opt Valid target
+            S->>P: Read captured package scroll mode and speed
+            alt Same owner, selection, session and geometry
+                Pad->>S: Relay using captured profile and anchor
+                S->>W: Deliver Swipe or Wheel without selecting the pane
+            else Target invalidated
+                S->>S: Cancel contact and require a fresh gesture
+            end
+        end
+    else Single
+        S->>P: Read active package defaults
     end
 ```
 

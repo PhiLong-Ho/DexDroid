@@ -125,7 +125,7 @@ internal class WorkspaceShortcut(private val session: SessionService) : AutoClos
             }
         }
 
-    fun currentSummary(snapshot: WorkspaceSnapshot): String {
+    fun currentSummary(snapshot: WorkspaceSnapshot, compact: Boolean = false): String {
         fun app(value: WorkspaceSnapshot.App?): WorkspaceSnapshot.App? =
             value?.let {
                 it.copy(
@@ -133,7 +133,9 @@ internal class WorkspaceShortcut(private val session: SessionService) : AutoClos
                         names[it.component] ?: names[it.component.substringBefore('/')] ?: it.label
                 )
             }
-        return snapshot.copy(first = app(snapshot.first), second = app(snapshot.second)).summary()
+        return snapshot
+            .copy(first = app(snapshot.first), second = app(snapshot.second))
+            .summary(compact)
     }
 
     val active: Boolean

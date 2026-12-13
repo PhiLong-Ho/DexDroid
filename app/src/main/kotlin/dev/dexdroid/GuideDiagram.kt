@@ -2,7 +2,6 @@ package dev.dexdroid
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.Gravity
@@ -25,7 +24,7 @@ internal class GuideDiagram(style: ControllerStyle, kind: Kind) : LinearLayout(s
         orientation = VERTICAL
         tag = "guide-diagram-${kind.name.lowercase(java.util.Locale.ROOT)}"
         setPadding(style.dp(8f), style.dp(8f), style.dp(8f), style.dp(8f))
-        background = style.surface(18, 10, 45)
+        style.surfaceOn(this, 18, 10, 45)
         val descriptions =
             when (kind) {
                 Kind.TOUCHPAD ->
@@ -69,7 +68,6 @@ internal class GuideDiagram(style: ControllerStyle, kind: Kind) : LinearLayout(s
             if (index % 2 == 1) RectF(22f, 4f, 47f, 40f) else RectF(9f, 9f, 61f, 35f)
         private val pen =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
                 strokeWidth = 1.6f
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
@@ -77,6 +75,10 @@ internal class GuideDiagram(style: ControllerStyle, kind: Kind) : LinearLayout(s
 
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            style.paint(this) {
+                pen.color = style.appearance.foreground
+                invalidate()
+            }
         }
 
         private fun arrow(c: Canvas, x: Float, y: Float, dx: Float, dy: Float) {

@@ -21,6 +21,9 @@ new feature-local requirements. This backfill adds no app behavior or test resul
 The phone and monitor Scrolling menus name the app whose wheel or swipe mode
 and speed they edit. A selection or app-owner change retires the old editor.
 Reopen Scrolling for the current target, including after returning to the same pane.
+Phone two-finger scroll in Split captures the visible app under the pointer and
+its profile. Menus retain first access. A later resize or owner change cancels
+the gesture and the selected app remains the target for DexDroid Back and keys.
 
 The injected-contact cleanup scenario waits until the native fixture received
 DOWN and the intermediate pointer release before checking terminal CANCEL.

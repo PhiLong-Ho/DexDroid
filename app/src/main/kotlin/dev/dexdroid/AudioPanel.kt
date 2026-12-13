@@ -21,13 +21,18 @@ internal class AudioPanel(
     private var updating = false
     private var requested: String? = null
 
+    private val levels = LevelsPanel(session, style, parent, prefix)
+
     init {
+        val actions = LinearLayout(parent.context)
+        parent.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        style.button(actions, "Refresh outputs", { session.refreshAudio() }).tag =
+            "$prefix-audio-refresh"
         style.readingHeading(parent, "Session media output", R.drawable.ic_audio)
         style.paragraph(
             parent,
-            "Changes this phone's default media output during the desktop session.",
+            "Changes the phone’s default media route. Calls and app overrides may differ.",
         )
-        style.paragraph(parent, "Calls and outputs selected inside apps may differ.")
         route = style.readingLabel("Android media route: Unknown")
         style.readingSpacing(route)
         route.tag = "$prefix-audio-route"
@@ -49,15 +54,12 @@ internal class AudioPanel(
                         session.chooseAudio(it.key)
                     }
         }
-        val actions = LinearLayout(parent.context)
-        parent.addView(actions, LinearLayout.LayoutParams(-1, -2))
-        style.button(actions, "Refresh outputs", { session.refreshAudio() }).tag =
-            "$prefix-audio-refresh"
         refresh()
         session.refreshAudio()
     }
 
     fun refresh() {
+        levels.refresh()
         val state = session.audioState()
         route.text = route.context.getString(R.string.audio_route_format, state.route)
         status.text = state.message
