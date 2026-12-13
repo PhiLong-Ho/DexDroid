@@ -16,9 +16,13 @@ internal data class PaneGeometry(val box: SplitLayout.Box, val flipped: Boolean)
             outputHeight: Int,
         ): PaneGeometry {
             if (orientation == AppOrientation.FOLLOW) return PaneGeometry(slot, false)
+            val landscape = orientation.code % 2 == 0
+            if (slot.width != slot.height && (slot.width > slot.height) == landscape) {
+                return PaneGeometry(slot, orientation.flipped)
+            }
             val ratio =
                 maxOf(outputWidth, outputHeight).toDouble() / minOf(outputWidth, outputHeight)
-            val aspect = if (orientation.code % 2 == 0) ratio else 1 / ratio
+            val aspect = if (landscape) ratio else 1 / ratio
             val width = minOf(slot.width, (slot.height * aspect).roundToInt()).coerceAtLeast(1)
             val height = minOf(slot.height, (width / aspect).roundToInt()).coerceAtLeast(1)
             return PaneGeometry(

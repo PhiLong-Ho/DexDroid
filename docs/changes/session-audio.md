@@ -1,5 +1,40 @@
 # Change: Session media output and Shizuku boundaries
 
+## Display & Audio extension
+
+FR-036 and DX-AUDIO-001. UI preflight /root/levels_ui and architecture
+preflight /root/levels_arch. The WAT review R-1797169343-4-53240414601216
+timed out to the recommended Levels shortcut and session-only dimming.
+Keep four equal actions and one shared scrolling page. Check navigation,
+accessibility, both panes, rotation, Fit, muted/fixed media, external volume
+changes, session replacement and true teardown. Output selection retains
+its existing policy lease and confirmation behavior. Neither volume nor
+dimming writes hardware settings on the monitor. No display permission,
+network path, helper IPC addition or cross-session volume restoration.
+Verify independently from historical evidence below.
+
+## Levels verification, 2026-12-13
+
+Local working tree based on b18252f. Debug APK SHA-256
+64d5146a057c4b19a4ef60c0c0919ca7260c017f0fcfbd4b40f44acf1a6308bb.
+The public APK was checked on the host only. Physical observations below belong to the companion development build with identical shared Levels sources.
+
+- Gradle offline spotlessApply, qualityCheck and :app:assembleDebugAndroidTest
+  passed. App JVM XML reports 332 passed. Python unittest discovery in
+  tools/tests ran 212, eight skipped. Final coverage update/check, requirements,
+  documentation, privacy and diff checks recorded separately from device results.
+- Xiaomi 14, Android 16, RTK 1920 × 1200 landscape, 320 dpi. Direct ADB taps,
+  monitor edge swipe, private screenshots and dumpsys audio. Inspected both
+  Levels pages, phone Settings and equal shortcut row. Phone dimmed to 35%,
+  monitor reflected it and reset both. Stop and Start cleared a second dim.
+  HDMI readback 110 → 100 → muted → 100 → 110 of 150. Switching to speaker
+  showed its existing 27%. System returned to HDMI at 73%.
+- Local run 20261213T1400Z. Private captures retained only on the test host,
+  no external archive, public baseline or release approval. Xiaomi cancelled
+  the separate test APK install twice. Instrumentation compiled but did not run.
+  Other rotations, Fit, split, hardware unplug, Bluetooth, other Android versions,
+  audio audibility, latency and power consumption remain unverified here.
+
 ## Contract (before implementation)
 
 FR-036 / DX-AUDIO-001; FR-034 / DX-SETUP-001. See

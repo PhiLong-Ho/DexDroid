@@ -167,7 +167,7 @@ pages on both surfaces, including keyboard, scroll bottom and selected states.
 **Acceptance Scenarios**:
 
 1. **Given** either controller surface, **When** its controls open, **Then** title,
-   Settings, status and a single equal Apps/Rotate/Layout/Audio row match the shared design contract.
+   Settings, status and a single equal Apps/Rotate/Layout/Levels row match the shared design contract.
 2. **Given** phone Settings or a submenu, **When** it opens, **Then** it fills the
    app window, keeps its header/Close (and nested Up) fixed and scrolls overflowing content.
 3. **Given** phone Apps search, **When** Android's keyboard opens, **Then** Close,
@@ -180,7 +180,7 @@ pages on both surfaces, including keyboard, scroll bottom and selected states.
    **Then** current values and selected states reflect the same authoritative settings.
 
 7. **Given** Settings or any menu/submenu on either screen, **When** its header is
-   displayed, **Then** Back, Settings (where present) and Close use plain white icons
+   displayed, **Then** Back, Settings (where present) and Close use plain theme-foreground icons
    with transparent resting backgrounds, independent 48 dp targets and bounded
    press/focus feedback. Titles keep 8 dp horizontal clearance and ellipsize long
    text without displacing icons; existing navigation and dismissal are unchanged.
@@ -364,11 +364,11 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   or enlarged text. This phone-only help MUST NOT add a monitor touchpad guide
   or change gesture recognition, main controls, touchpad space or session state.
   All menu headers MUST use plain
-  white 24 dp icons with transparent resting backgrounds, bounded feedback and
+  24 dp icons in the current foreground color with transparent resting backgrounds, bounded feedback and
   independent 48 dp targets; one-line titles MUST retain 8 dp horizontal clearance
   and end ellipsis. Existing Up/Close navigation MUST be preserved. The primary actions MUST be one
-  equal-size row of Apps/Rotate/Layout/Audio. Desktop Start/Stop MUST be a stateful icon
-  in the status card, using a plain white Play/Stop icon with a transparent resting
+  equal-size row of Apps/Rotate/Layout/Levels. Desktop Start/Stop MUST be a stateful icon
+  in the status card, using a plain Play/Stop icon in the current foreground color with a transparent resting
   background, no circle/border, a 48 dp independent target and bounded pressed ripple.
   Save/Reset app MUST live in Settings > App settings;
   scrolling is also available there on both screens. The phone touchpad header MUST place a
@@ -475,14 +475,19 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   The editor MUST keep its package target through focus changes. Save/Reset edit
   that package's default orientation, scroll mode and speed. Saved orientation
   applies on the next launch. An explicit action can save the current app state.
+  The named editor MUST summarize Launch orientation and Phone scrolling before
+  opening their distinct controls. Phone scrolling separates Mode and Speed.
+  Up from a child MUST preserve the named draft. Only Save commits this draft.
+  The active-app scrolling shortcut MUST identify the app and indicate that its
+  edits save immediately.
   A scroll preference edit applies to the next phone gesture. A held gesture
   keeps its resolved settings or is canceled completely when its target changes.
-  Split phone scrolling MUST capture the selected app and its preferences
-  together. A phone Swipe or Wheel gesture over a different pane targets the
-  center of the selected app's fitted content. App bars within the selected
-  pane still reject input, and monitor menus retain first access to the
-  original pointer position. A pane selection change ends a held scroll even
-  when selection returns to the original pane before the next touch event.
+  Split phone scrolling MUST capture the visible app under the cursor and its
+  mode and speed together at gesture recognition. Monitor menus retain first
+  access to the cursor. Empty panes, fitted bars, and the divider grab band
+  reject app scrolling. Pointer movement and this scroll do not select another
+  pane. The gesture stays with its captured app until release or cancellation;
+  layout changes, app departure, Stop, or a pane selection change end it.
   Launch orientation precedence MUST be explicit workspace or one-time choice,
   saved semantic app choice, then Follow pane in split or the session default in
   Single. Existing Single rotation values continue to work until explicitly
@@ -565,6 +570,9 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   priority and one-time orientation. Launches target fullscreen external placement,
   reuse/move tasks where supported and preserve app data. Existing Chrome, Firefox,
   ReVanced, Tachiyomi and test apps appear when installed. Failures are visible.
+  An app hold MUST complete native input dispatch and feedback before its picker
+  is replaced. If the originating picker, row or destination is no longer current,
+  the pending chooser MUST stay closed.
   Monitor Apps MUST have icon Close and no Resume footer/dock. (DX-LAUNCH-001)
 - **FR-019**: Diagnostics MUST show up to 250 in-memory events with live refresh,
   Copy/Clear/Close, connection/errors, input and accepted/rejected navigation
@@ -816,7 +824,9 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
      one-time orientation for that app and pane. A named accessibility and
      keyboard action MUST also open it. Opening or canceling the chooser MUST
      preserve the visible layout, app tasks, and picker query and scroll. A
-     stale chooser MUST refuse to launch. Single retains its current row actions.
+     stale chooser MUST refuse to launch. The Single chooser MUST show its four
+     angles as radio rows with one launch-only heading. Tapping even the
+     preselected angle MUST launch immediately. Both surfaces use this pattern.
     The launcher is a temporary menu; the controller grid and touchpad bounds MUST
     remain unchanged. Advanced ratio/Swap/fullscreen controls remain in Layout.
     A picker opened from Layout MUST return there on Back/Up; Close dismisses all menus;
@@ -860,8 +870,10 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   activating an app underneath; phone pointer input MUST operate the visible menu.
   Menus MUST cancel held modifiers without duplicating a cancellation Android
   already delivered when native focus left that app.
-  Back, phone scroll gestures and their mode/speed, and save/reset target the
-  selected app. Pointer taps can select an app. A hardware wheel keeps native
+  Back and active-app save/reset target the selected app. Phone scrolling checks
+  the monitor shell first, then captures the visible fitted app under the pointer
+  and that app's scroll mode and speed without changing keyboard focus.
+  Pointer taps can select an app. A hardware wheel keeps native
   axis values. System-reserved keys and general IME placement
   remain Android-controlled; no delayed keyboard mirror is introduced. Physical
   peripheral reports and injected-event evidence remain separate. (DX-WINDOWS-002)
@@ -891,9 +903,10 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   output to detach, with a bounded worker wait and clean rollback/Stop on failure.
   Split Rotate MUST distinguish monitor orientation from each visible occupied
   pane. Individual choices are Follow pane, Landscape, Portrait and their
-  flipped variants. Explicit orientations use the configured output proportions
-  and fit upright within the pane, with bars when needed. Flipped variants
-  turn that fitted image 180 degrees. Only the targeted producer may resize
+  flipped variants. An explicit orientation fills the pane when its shape
+  matches the choice. For a square or opposite-shaped pane, fit the oriented
+  configured output proportions upright within the pane. Flipped variants
+  turn the resulting image 180 degrees. Only the targeted producer may resize
   during pane rotation. The other pane, shared output and monitor profile retain
   their current state. The same committed geometry MUST place pixels, map app
   contact coordinates, and reject input in pane bars. A held app contact leaving
@@ -978,13 +991,24 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   MUST NOT rely on emoji or unsupported glyphs. Important prerequisites, limits and
   recovery steps MUST remain discoverable. Guide/setup pages follow shared Settings styling, scrolling
   and Up/Close/keyboard navigation. Related help returns to the guide. (DX-GUIDE-001)
+  Topic summaries MUST lead with the action and avoid repeating the diagrams or
+  detailed instructions on feature pages. Shizuku setup, Developer Mode and
+  Protected screen help MUST keep their actionable steps and safety consequences
+  in compact blocks, with the relevant warning preceding a consequential action.
 
-- **FR-036**: Both controllers MUST expose a frequent-use Audio action in the
-  existing four-action maximum row, plus Settings > Audio output. During a desktop
+- **FR-036**: Both controllers MUST expose a Levels action in the existing four-action
+  row and Settings > Display & Audio. Both open the same scrollable panel.
+  Dimming MUST darken only the external composition (0–70%, including both
+  panes and controls), preserve input and survive layout changes. Reset, Stop
+  and disconnect clear it. It MUST NOT change panel hardware or phone brightness.
+  Explicit media volume and mute actions affect Android's current music stream
+  and persist after Stop. Never replay them on route changes or reconnect.
+  Reject stale requests and verify writes asynchronously. Unavailable or fixed
+  volume MUST NOT block dimming or output selection. Level changes stay in place. During a desktop
   session, users MAY select System or an available individual media output
   (monitor audio, speaker, headphones or Bluetooth when supported). The selection
   is a phone-wide default media policy, shared by both panes, not per-display
-  isolation. Calls, microphone input, volume, casts and app-explicit routes are
+  isolation. Calls, microphone input, casts and app-explicit routes are
   outside this feature. Only actual detected sinks are offered; a connected
   monitor alone is not evidence of an audio endpoint. Capability is probed under
   the actual privileged caller; denied/unsupported devices show an explanation,
@@ -998,7 +1022,7 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   Monitor disconnect ends the audio session; phone backgrounding does not.
   Missing selected outputs show unavailable/fallback honestly. Helper crash or
   lost privilege can prevent cleanup; surface recovery guidance and never claim
-  guaranteed rollback. No debug flags, Bluetooth settings or volume are changed.
+  guaranteed rollback. Routing alone never changes debug flags, Bluetooth settings or volume.
   Refresh outputs MUST remain visible with usable bounds and enabled activation
   on both surfaces, including rotated/Fit menus, without leaving the picker.
   Editable capability MUST resolve required getter/setter/remove/attribute APIs
@@ -1042,6 +1066,9 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   phone Home screen icon. The action MUST explain that it replaces the current
   monitor arrangement, use the same validated restoration as the pinned shortcut,
   and be disabled without a saved workspace or while saving or restoring.
+  Both surfaces MUST show concise Current and Saved summaries and put the
+  replacement warning close to Restore. Show the current operation near the
+  main actions. Home screen and Clear actions follow Restore.
   Save/Update captures a stable current monitor workspace with at least one app:
   canonical launchable app entries per occupied pane, explicit empty panes,
   Single/Split direction, ratio, pane mapping, selected/maximized pane and output
@@ -1225,7 +1252,7 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   bottom taskbar with Apps and Controls actions, using shared monochrome icons and
   a strip of round(4% × min(output width, output height)) logical output pixels,
   independent of app DPI. Each square action target MUST equal the strip height;
-  icons MUST occupy half that height, with transparent resting backgrounds on black chrome and
+  icons MUST occupy half that height, with transparent resting backgrounds on themed chrome and
   no text labels or separator line, retaining Apps/Controls accessible names and
   hover/long-press tooltips. The two actions MUST form
   one compact horizontal group centered in the strip, with a gap of one sixth of
@@ -1249,6 +1276,25 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   Side-edge Back stays disabled; existing app/phone/hardware Back remain available.
   Phone-screen restoration MUST remain reachable via Controls independently of the
   center icon and optional phone-screen button preferences. (DX-TASKBAR-001)
+
+- **FR-046**: Settings → Appearance MUST expose Follow system, Dark, Dim dark,
+  and Light on phone and monitor. Keep stored manual choices. With no
+  valid preference, follow the phone's Android light/dark setting. Use Light
+  in light mode and Dim dark by default in dark mode. Only Follow system shows
+  the When system is dark group with Dim dark and Dark. Remember this
+  separate selection through manual overrides. Daytime changes affect the next
+  dark period and nighttime changes take effect immediately. Unknown fixed
+  settings follow Android and unknown night preferences use Dim dark. Do not
+  rewrite unavailable preferences on read. The checked
+  choice and current value MUST be accessible and searchable. It applies to
+  DexDroid's chrome on both surfaces as soon as selected and persists across
+  restarts and reconnects. The Settings summary shows the mode and effective
+  palette when following Android. System changes preserve fixed selections.
+  A theme change MUST NOT reopen menus, replace the
+  monitor session, resize displays, change managed apps, or alter input routing.
+  Existing controls, focus, navigation, rotation, Fit and selection semantics
+  MUST remain usable. App pixels and system keyboards retain their own appearance.
+  (DX-APPEARANCE-001)
 
 ### Non-Functional Requirements
 

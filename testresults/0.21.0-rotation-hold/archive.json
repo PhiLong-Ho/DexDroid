@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "6e175ffec169e20216799b3054da6579fbb5fcefc705fcc8224a12f2dc5c16ac",
+  "archive_bytes": 719761,
+  "file_count": 109,
+  "raw_bytes": 4823912,
+  "created_utc": "2026-12-09T17:18:04.618766+00:00",
+  "context": {
+    "scope": "Private Android 16 Xiaomi native holds and independent pane rotations, Android 11 emulator regressions, and host evidence.",
+    "packaging_commit": "b18252f2a67df60135ab8421a1acdee4bc99ec05",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\0.21.0-rotation-hold\\evidence.zip"
+  }
+}

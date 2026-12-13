@@ -51,7 +51,9 @@ last section and visit/return from related help in four monitor rotations.
    headings, separated paragraphs and steps/bullets expose the task and important
    limits. Gesture, edge-navigation, output-rotation and split topics include
    compact labeled offline illustrations with equivalent accessible text. The
-   existing continuous topic order and navigation remain unchanged.
+   existing continuous topic order and navigation remain unchanged. Start with
+   the steps a user takes. Keep detailed recovery on the relevant feature pages
+   and show important consequences before the controls or workaround.
 
 4. **Given** remembered pairing/authorization, **When** setup or the guide is read,
    **Then** it distinguishes that consent from reboot startup and explains that

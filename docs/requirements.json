@@ -105,6 +105,11 @@
       "entry": "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt",
       "needs_monitor": true
     },
+    "appearance": {
+      "flag": "appearanceOnly",
+      "entry": "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt",
+      "needs_monitor": true
+    },
     "keyboard": {
       "flag": "keyboardOnly",
       "entry": "app/src/androidTest/kotlin/dev/dexdroid/MonitorSearchAcceptance.kt",
@@ -197,6 +202,11 @@
     },
     "split": {
       "flag": "splitOnly",
+      "entry": "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt",
+      "needs_monitor": true
+    },
+    "split-follow-up": {
+      "flag": "splitFollowUpOnly",
       "entry": "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt",
       "needs_monitor": true
     },
@@ -413,7 +423,7 @@
     },
     {
       "id": "DX-UI-001",
-      "criterion": "Shared Settings surfaces, typography, selection, icons and spacing. One shared Apps/Rotate/Layout/Audio action row; Start/Stop in status; Save/Reset/Scroll in Settings > App settings; phone Scroll left, centered Touchpad/Info group and Back right header with 48 dp targets and isolated gestures. Status defaults collapsed, remembers a shared expansion preference, preserves main actions and exceptional recovery/confirmation/protection controls. No triple-dot status shortcut; leading-aligned Show details/Hide details text beneath the monitor summary, no chevron or separate disclosure row/button; status body provides a 48dp minimum disclosure target, independent of child actions, with keyboard/accessibility expansion state. Normal collapsed height at most 80dp; enlarged text may grow. Start/Stop uses a plain white icon, transparent resting background, no circle/border and bounded ripple with an independent 48dp target. All menu headers on phone/monitor use plain white 24dp Back/Settings/Close icons with transparent resting fill, no circle/border, bounded feedback and independent accessible 48dp targets; titles retain 8dp horizontal padding and one-line end ellipsis without changing navigation. Menu readability requires meaningful labeled vector icons and distinct headings, paragraphs and step/bullet groups while preserving current values, main controls, touchpad space and navigation; existing group/order, action placement, panel bounds and continuous guide are retained after UI preflight. Phone Touchpad Info uses five passive illustrated gesture rows, three brief separate tips, a fixed accessible plain Close and scrolling overflow; native Back/outside dismissal and input isolation are retained.",
+      "criterion": "Shared Settings surfaces, typography, selection, icons and spacing. One shared Apps/Rotate/Layout/Levels action row; Start/Stop in status; Save/Reset/Scroll in Settings > App settings; phone Scroll left, centered Touchpad/Info group and Back right header with 48 dp targets and isolated gestures. Status defaults collapsed, remembers a shared expansion preference, preserves main actions and exceptional recovery/confirmation/protection controls. No triple-dot status shortcut; leading-aligned Show details/Hide details text beneath the monitor summary, no chevron or separate disclosure row/button; status body provides a 48dp minimum disclosure target, independent of child actions, with keyboard/accessibility expansion state. Normal collapsed height at most 80dp; enlarged text may grow. Start/Stop uses a plain foreground icon, transparent resting background, no circle/border and bounded ripple with an independent 48dp target. All menu headers on phone/monitor use plain theme-foreground 24dp Back/Settings/Close icons with transparent resting fill, no circle/border, bounded feedback and independent accessible 48dp targets; titles retain 8dp horizontal padding and one-line end ellipsis without changing navigation. Menu readability requires meaningful labeled vector icons and distinct headings, paragraphs and step/bullet groups while preserving current values, main controls, touchpad space and navigation; existing group/order, action placement, panel bounds and continuous guide are retained after UI preflight. Phone Touchpad Info uses five passive illustrated gesture rows, three brief separate tips, a fixed accessible plain Close and scrolling overflow; native Back/outside dismissal and input isolation are retained.",
       "spec_section": "Functional Requirements",
       "suites": [
         "ui",
@@ -685,10 +695,11 @@
     },
     {
       "id": "DX-SCROLL-001",
-      "criterion": "Wheel/swipe mode and speed apply per app, including Tachiyomi defaults, and selected values persist. Both surfaces retire a Scrolling editor when its displayed owner changes or Split selection moves to another pane. Returning to the original pane still requires reopening Scrolling.",
+      "criterion": "Wheel/swipe mode and speed apply per app, including Tachiyomi defaults, and selected values persist. Both surfaces retire a Scrolling editor when its displayed owner changes or Split selection moves to another pane. Returning to the original pane still requires reopening Scrolling. Phone Split scrolling captures the pointed occupied app, its mode and speed at gesture recognition, keeps pane selection stable, and cancels stale input after target or layout changes.",
       "spec_section": "Functional Requirements",
       "suites": [
         "split",
+        "split-follow-up",
         "input",
         "ui",
         "monitor"
@@ -699,7 +710,7 @@
         "content"
       ],
       "coverage": "partial",
-      "gap": "Reader page counts and third-party app-version behavior require real-app checks. Split acceptance verifies actual selected-app Swipe mode and speed with the pointer over a different app, then switches selection during the held gesture. The same native case checks rotated Wheel with the pointer over the neighbor and inside the selected pane’s fitted bar. The rotated Wheel assertion observes native Activity delivery, fitted-center coordinates and axis value independently of the widget at the anchor. The scrollEditorRejectsChangedPane scenario within SplitAcceptance.run covers pane A to B and back, rejected stale writes to both profiles, and successful edits after reopening.",
+      "gap": "Reader page counts and third-party app versions require real-app checks. SplitAcceptance.run covers pointed-pane Swipe and Wheel delivery, the pointed app's own speed, flipped coordinates, retained selection and cancellation across selection away and back. A fitted bar and divider grab reject app scrolling. The shared live editor case covers stale writes and reopening. Native keyboard and IME behavior when scrolling an unfocused pane needs independent hardware checks.",
       "spec_requirement": "FR-012",
       "checks": [
         "app/src/androidTest/kotlin/dev/dexdroid/DeviceChecks.kt::onStart",
@@ -708,13 +719,14 @@
     },
     {
       "id": "DX-PROFILE-001",
-      "criterion": "Saved rotation/scroll profiles remain per app; one-time launch and reset obey defaults.",
+      "criterion": "Saved rotation/scroll profiles remain per app; one-time launch and reset obey defaults. A named profile shows compact launch orientation and phone scrolling summaries. Separate Mode and Speed share a draft with launch orientation. Up retains the draft and Save writes only edited fields.",
       "spec_section": "Functional Requirements",
       "suites": [
         "input",
         "ui",
         "monitor",
-        "split"
+        "split",
+        "split-follow-up"
       ],
       "dimensions": [
         "app",
@@ -859,7 +871,7 @@
     },
     {
       "id": "DX-LAUNCH-001",
-      "criterion": "Apps search, tap launch and held one-time orientation work on both surfaces. Official phone/monitor catalogs omit synthetic input-test entries and cannot launch the removed diagnostic; debug builds retain input-test acceptance.",
+      "criterion": "Apps search, tap launch and held one-time orientation work on both surfaces. Native long-click feedback completes before the source picker is replaced. A dismissed or stale picker, row or destination cannot open a chooser afterward. Official phone/monitor catalogs omit synthetic input-test entries and cannot launch the removed diagnostic; debug builds retain input-test acceptance. Single one-time launch exposes four radio rows with a checked default on both surfaces. Tapping the checked row still launches.",
       "spec_section": "Functional Requirements",
       "suites": [
         "ui",
@@ -880,6 +892,7 @@
       "gap": "Current Samsung Android 16 consolidated run 20261017T144007.019810Z passes ordinary app-entry phone handoff, same-task/state/relaunch, private-child/Back and remaining-app pixel/input checks plus catalog/menu suites. Forced privileged root migration still leaves stale Samsung composition and remains a separate unresolved diagnostic, not a repaired user-launch path. Current broad third-party Chrome/Firefox/ReVanced/Tachiyomi behavior, Android 17 intermittent native input, other OEMs and full real-app rendering margins remain unverified. Android 11 monitor run 20261017T145640.141526Z also passes all eleven suites. See testresults/0.12.1/README.md. Current0.12.2 emulator debug catalog/native input pass. Non-debuggable release variant with development certificate has no diagnostic component/code; phone native input-test query has zero rows, normal monitor Apps render excludes diagnostic, and normal Clock launch works. Monitor native filtered-query attempt dismissed the menu and is unverified; package/shared catalog evidence is separate. Official signing and physical-device update remain subsequent gates. Version0.12.5 fixture-only task isolation passes API30 child acceptance; new API37 isolation is pending after a retained-task precondition failure. Product task restoration is preserved. API34 observed child run20261019T005416.196181Z fails before controller binding because fixture cleanup rejects native bounds-before-userId ordering. Test-only grammar correction preserves ownership checks and adds actual-row/signed-bounds/malformed/other-user/shared/duplicate regression checks; native rerun is pending. No rendering fix or full handoff acceptance follows. Fixture grammar correction passes150 JVM cases, including two new native-bounds ownership cases; API34 run20261019T010045.672372Z retains task55 across the in-place update and executes identity/removal assertions successfully before the separate remaining-app rendering failure. Frozen completion candidate v4 passes original child/fresh remaining-app input on API34 (20261019T013235.902913Z) and API35 (20261019T014041.676441Z), plus normal input on both (20261019T013523.504986Z / 20261019T014125.833311Z). Private paired emulator output was retained. Historical failures remain failures. Native overlap/Stop contention is not covered by those ordinary runs. Single-view launch result delivery now has a captured generation/display/bridge and no-split guard at actual main mutation for both success and failure; three host ownership checks are mapped, native verification pending. API34 observer candidate v5 split (20261019T014528.159595Z) fails an initial parent-page precondition: retained synthetic reader task95 is correctly restored by Android. Shared exact-family initial isolation is now used by child and full split; later navigation/state/handoff assertions remain unchanged. Current extracted-helper child/split native verification is pending. API34 v6 split (20261019T015212.866760Z) retains a menu-observation NPE: search/root were traversed off-main despite an off-main page/animation wait. launchButton now atomically captures a ready owner/search on main, sets one query and rejects replacement while finding the original action within the unchanged aggregate15s deadline. Contacts and intentional stale-button tests stay intact; corrected native split verification is pending.",
       "spec_requirement": "FR-018",
       "checks": [
+        "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt::run",
         "app/src/androidTest/kotlin/dev/dexdroid/IdleAcceptance.kt::run",
         "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt::run",
         "app/src/test/kotlin/dev/dexdroid/DisplayTasksTest.kt::android11StackRetainsTaskAndDisplayIdentity",
@@ -1408,7 +1421,7 @@
     },
     {
       "id": "DX-PROTECTED-001",
-      "criterion": "Visible protected windows on the current desktop trigger minimal Help notices and shared self-service instructions, with safe unknown state, OEM joined-header and native joined-visibility parsing, dismissal and session cleanup.",
+      "criterion": "Visible protected windows on the current desktop trigger minimal Help notices and shared self-service instructions, with safe unknown state, OEM joined-header and native joined-visibility parsing, dismissal and session cleanup. Chrome's screenshot consequence appears before its optional workaround steps.",
       "spec_section": "Functional Requirements",
       "spec_requirement": "FR-028",
       "suites": [
@@ -1534,7 +1547,7 @@
     },
     {
       "id": "DX-WINDOWS-002",
-      "criterion": "Selected/contact-owned pane input preserves physical/phone arbitration, keyboard metadata/releases and hardware mouse axes/buttons. Divider ownership preserves phone release/cancellation and physical takeover. Settled post-divider phone input waits for the captured pane task/component/UID/display and resized native touchable window, rejecting modern transition snapshots or unknown overlapping occluders above it, before one contact; immediate pending-window recovery remains separate.",
+      "criterion": "Selected/contact-owned pane input preserves physical/phone arbitration, keyboard metadata/releases and hardware mouse axes/buttons. Divider ownership preserves phone release/cancellation and physical takeover. Settled post-divider phone input waits for the captured pane task/component/UID/display and resized native touchable window, rejecting modern transition snapshots or unknown overlapping occluders above it, before one contact; immediate pending-window recovery remains separate. Phone Swipe and Wheel pin their target under the cursor and reject fitted bars, empty panes and the divider grab band. Hardware input retains its existing path.",
       "spec_requirement": "FR-032",
       "spec_section": "Functional Requirements",
       "suites": [
@@ -1573,11 +1586,12 @@
     },
     {
       "id": "DX-WINDOWS-003",
-      "criterion": "Both panes preserve background lifetime, rotation/Fit, rollback, task departure and cleanup. Confirmed split enabled state, direction, ratio and order persist across restart, Stop and reconnect with fresh empty displays and transient state excluded. A launch captures pane ownership before revealing a hidden destination, rechecks after the reveal, and checks the same owner before dispatch after its input fence. A stale launch skips app start and leaves the current owner at its valid orientation or Follow pane without changing its neighbor. Modern rejected initial DOWN recovers only with recognized pending input-window evidence and stable owned display/task/component/UID. Suppress the complete contact without replay, retain both panes and clear retry on fresh successful input. Unknown, stale or ready-window rejection stays explicit.",
+      "criterion": "Both panes preserve background lifetime, rotation/Fit, rollback, task departure and cleanup. Confirmed split enabled state, direction, ratio and order persist across restart, Stop and reconnect with fresh empty displays and transient state excluded. A launch captures pane ownership before revealing a hidden destination, rechecks after the reveal, and checks the same owner before dispatch after its input fence. A stale launch skips app start and leaves the current owner at its valid orientation or Follow pane without changing its neighbor. Modern rejected initial DOWN recovers only with recognized pending input-window evidence and stable owned display/task/component/UID. Suppress the complete contact without replay, retain both panes and clear retry on fresh successful input. Unknown, stale or ready-window rejection stays explicit. A portrait or landscape choice that matches the pane shape fills its native buffer and input bounds. Opposite and square slots preserve oriented fitting.",
       "spec_requirement": "FR-033",
       "spec_section": "Functional Requirements",
       "suites": [
         "split",
+        "split-follow-up",
         "split_host",
         "split_window_host",
         "child",
@@ -1595,7 +1609,7 @@
         "os"
       ],
       "coverage": "partial",
-      "gap": "Pane-only rotation must retain the other native display and app, preserve layout, roll back resize failure and clear overrides on replacement or split exit. Native device verification pending. 0.12.5 Samsung16 focused split navigation20261018T044900.272271Z PASS both panes/all rotations; full split20261018T045104.021512Z PASS210.770s, including Fit/resize/input/lifecycle within suite scope. Approved pre-drawing-correction product reused; later one-property shell focus drawing correction does not change routing. Samsung system-SPY accepts deliberate blocked contact, so rejected-DOWN recovery explicitly SKIP; emulator16 verifies that path. Corrected production physical smoke remains pending. Historical scope: Current combined-launcher Android 11 evidence reproduces retained decoration/background bounds and checks the geometry-fence fix using actual pane/child bounds, centered icons and PixelCopy samples against a fresh canvas across four rotations/both directions/ratios/Swap/fullscreen/restore, plus mixed occupancy. Short captions hide when space is insufficient. Native/Fit rollback, saved layout and old-helper cleanup remain in the current split suite; idle/lifecycle reran on the final APK. See testresults/0.12.0/combined-launcher/README.md. Actual faults/process/disk failures, modern Android/OEMs, exhaustive stress/configuration coverage, five non-rerun suites and final human/golden approval remain unverified. Modern pending rejection is exercised on emulator16; Samsung16 system SPY can accept a contact without an app target. That configuration explicitly skips rejected-DOWN recovery after positively observed SPY-only target/current down-time, while retaining held-contact/no-app-action/fresh-retry assertions. It is not a recovery pass. Migration v7 API34 full split20261019T105631.956408Z passes; API35 split20261019T110059.517273Z fails after managed DOWN rejection and desktop teardown. Before-input No DisplayInfo is not the consumed reactive decision. A one-shot debug-only, exact-owner emulator capture is pending; host observer checks do not establish native recovery or unchanged timing. Split acceptance deterministically delivers an empty observation before real Close completes, then requires native Follow pane bounds and an unchanged neighboring app, task, display and orientation. Split acceptance covers package departure and return while Rotate, a chooser and launch preparation still hold the old owner, plus the positive same-package child and unavailable observations. The native reader handoff must actually expose the departed pane idle action on its UI thread before testing the surviving pane.",
+      "gap": "Pane-only rotation must retain the other native display and app, preserve layout, roll back resize failure and clear overrides on replacement or split exit. Native device verification pending. 0.12.5 Samsung16 focused split navigation20261018T044900.272271Z PASS both panes/all rotations; full split20261018T045104.021512Z PASS210.770s, including Fit/resize/input/lifecycle within suite scope. Approved pre-drawing-correction product reused; later one-property shell focus drawing correction does not change routing. Samsung system-SPY accepts deliberate blocked contact, so rejected-DOWN recovery explicitly SKIP; emulator16 verifies that path. Corrected production physical smoke remains pending. Historical scope: Current combined-launcher Android 11 evidence reproduces retained decoration/background bounds and checks the geometry-fence fix using actual pane/child bounds, centered icons and PixelCopy samples against a fresh canvas across four rotations/both directions/ratios/Swap/fullscreen/restore, plus mixed occupancy. Short captions hide when space is insufficient. Native/Fit rollback, saved layout and old-helper cleanup remain in the current split suite; idle/lifecycle reran on the final APK. See testresults/0.12.0/combined-launcher/README.md. Actual faults/process/disk failures, modern Android/OEMs, exhaustive stress/configuration coverage, five non-rerun suites and final human/golden approval remain unverified. Modern pending rejection is exercised on emulator16; Samsung16 system SPY can accept a contact without an app target. That configuration explicitly skips rejected-DOWN recovery after positively observed SPY-only target/current down-time, while retaining held-contact/no-app-action/fresh-retry assertions. It is not a recovery pass. Migration v7 API34 full split20261019T105631.956408Z passes; API35 split20261019T110059.517273Z fails after managed DOWN rejection and desktop teardown. Before-input No DisplayInfo is not the consumed reactive decision. A one-shot debug-only, exact-owner emulator capture is pending; host observer checks do not establish native recovery or unchanged timing. Split acceptance deterministically delivers an empty observation before real Close completes, then requires native Follow pane bounds and an unchanged neighboring app, task, display and orientation. Split acceptance covers package departure and return while Rotate, a chooser and launch preparation still hold the old owner, plus the positive same-package child and unavailable observations. The native reader handoff must actually expose the departed pane idle action on its UI thread before testing the surviving pane. The new fill checks cover odd 50/50 slots, square and opposing fit, native 1920 × 1200 portrait edge delivery and selected layout transitions. Broader hardware DPI and app-imposed letterboxing remain separate.",
       "checks": [
         "app/src/androidTest/kotlin/dev/dexdroid/SplitAcceptance.kt::run",
         "app/src/test/kotlin/dev/dexdroid/SplitLayoutTest.kt::panesAndDividerPartitionWorkspaceForDirectionsRatiosAndSwap",
@@ -1619,7 +1633,8 @@
         "app/src/test/kotlin/dev/dexdroid/ModernInputWindowTest.kt::diagnosticRetainsNullChangedReadyAndUnknownOutcomesWithoutExtraQueries",
         "app/src/test/kotlin/dev/dexdroid/ModernInputWindowTest.kt::diagnosticPreservesSourceFailuresAndUnqueriedPartialFields",
         "app/src/test/kotlin/dev/dexdroid/ModernInputWindowTest.kt::failingDiagnosticCallbacksCannotChangePendingResult",
-        "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt::paneChoiceStaysWithLogicalAppAndDoesNotBecomeASingleLayoutChoice"
+        "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt::paneChoiceStaysWithLogicalAppAndDoesNotBecomeASingleLayoutChoice",
+        "app/src/test/kotlin/dev/dexdroid/PaneGeometryTest.kt::halfPanesFillWhenTheirShapeMatchesAndSquareStillFits"
       ]
     },
     {
@@ -1654,7 +1669,7 @@
     },
     {
       "id": "DX-GUIDE-001",
-      "criterion": "Shared concise offline full-feature guide in both Settings menus; related-help Up returns to the guide with scroll preserved, and Close dismisses all menus. Guide readability requires scannable headings, spaced paragraphs, steps/bullets and simple labeled offline gesture/rotation/split visuals with equivalent accessible text; important limits and recovery remain discoverable.",
+      "criterion": "Shared concise offline full-feature guide in both Settings menus; related-help Up returns to the guide with scroll preserved, and Close dismisses all menus. The guide leads with actions, avoids duplicating labeled diagrams, and leaves detailed recovery on the relevant pages. Setup, Developer Mode and Protected screen help keep their safety consequences and actionable steps in compact blocks.",
       "spec_section": "Functional Requirements",
       "spec_requirement": "FR-035",
       "suites": [
@@ -1677,6 +1692,24 @@
         "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt::run",
         "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt::run",
         "app/src/androidTest/kotlin/dev/dexdroid/UiAcceptance.kt::run"
+      ]
+    },
+    {
+      "id": "DX-APPEARANCE-001",
+      "criterion": "Searchable Appearance offers Follow system, Dark, Dim dark and Light on both screens. Unknown fixed and night choices fall back on read to Follow system and Dim dark. Preserve explicit choices. Follow system uses Light by day and remembers Dim dark (default) or Dark for night through manual overrides. Update both surfaces and the active summary in place without changing managed app pixels, geometry, menu ownership or input routing.",
+      "spec_section": "Functional Requirements",
+      "spec_requirement": "FR-046",
+      "suites": ["ui", "monitor", "appearance"],
+      "dimensions": ["surface", "rotation", "resolution", "font_scale", "lifecycle"],
+      "coverage": "partial",
+      "gap": "The appearance suite checks live Android night changes on emulators with a restorable yes/no setting. Physical accessibility, keyboard theme boundaries and OEM-specific night changes and reconnects need separate device evidence.",
+      "checks": [
+        "app/src/androidTest/kotlin/dev/dexdroid/PhoneMenuAcceptance.kt::run",
+        "app/src/androidTest/kotlin/dev/dexdroid/MonitorAcceptance.kt::run",
+        "app/src/test/kotlin/dev/dexdroid/ControllerAppearanceTest.kt::followSystemDefaultsAndLegacyChoices",
+        "app/src/test/kotlin/dev/dexdroid/ControllerAppearanceTest.kt::publicPalettesAndUnavailablePreferences",
+        "app/src/test/kotlin/dev/dexdroid/ControllerAppearanceTest.kt::nightChoiceOnlyAffectsAutomaticDarkMode",
+        "app/src/test/kotlin/dev/dexdroid/ControllerAppearanceTest.kt::alternativeThemesKeepTextAndSelectionReadable"
       ]
     },
     {
@@ -1854,6 +1887,8 @@
       ],
       "checks": [
         "app/src/androidTest/kotlin/dev/dexdroid/AudioAcceptance.kt::run",
+        "app/src/test/kotlin/dev/dexdroid/MediaLevelTest.kt::displayAndMediaRanges",
+        "app/src/test/kotlin/dev/dexdroid/MediaLevelTest.kt::rejectStaleWritesAndCheckEffect",
         "app/src/androidTest/kotlin/dev/dexdroid/DeviceChecks.kt::onStart",
         "app/src/test/kotlin/dev/dexdroid/AudioPolicyLeaseTest.kt::repeatedSelectionRestoresOriginalMultidevicePolicy",
         "app/src/test/kotlin/dev/dexdroid/AudioPolicyLeaseTest.kt::emptyBaselineIsRemovedAndRepeatedReleaseIsHarmless",
@@ -1870,8 +1905,8 @@
         "app/src/androidTest/kotlin/dev/dexdroid/fixture/AudioFixtureActivity.kt::onStart",
         "app/src/androidTest/kotlin/dev/dexdroid/AudioCapabilityAcceptance.kt::run"
       ],
-      "gap": "Focused Xiaomi14 Android15 final run20261020T170516.404526Z passes170assertions, separate-UID silent PCM HDMI/speaker routing, System/Stop restoration, new session, shared rows/navigation,visible usable Refresh activation,4rotations/Fit-r0; no acoustic claim.11 lease JVM tests and controlled worker cases cover thrown/normalized policies, coalescing, stale results and failed old-epoch retry. Scoped UI expert approval recorded separately; prior failures retained. Android12 actual privilege, otherOS/OEM, Bluetooth/connection order, physical hotplug/Shizuku/helper death, explicit app routes/casts, acoustic playback, large-font/long/duplicate/error states, full Fit/rotation/accessibility/keyboard matrix and latency distributions remain unverified. No universal capability or crash-rollback guarantee. Current Black Shark Android11 read-only probe: shell routing permission denied, speaker/HDMI detected, required APIs present, preferred read rejected. Product unavailable explanation observed. Musicolet monitor play/pause and active AudioFlinger HDMI track verified, then paused; no acoustic or selectable-route pass. Five focused instrumentation attempts time out; diagnosis uses separate direct probe/UI evidence. Required mutation API signatures resolve before editability. See scoped change record.",
-      "criterion": "Session-only global default media output picker with actual endpoint capability, shared phone/monitor state, asynchronous pending/error feedback, owned baseline restoration and explicit cleanup/compatibility limits. Refresh outputs is visibly usable and enabled in phone/rotated/Fit menus and retains the picker.",
+      "gap": "Levels verification is separate from historical routing evidence. Focused Xiaomi14 Android15 final run20261020T170516.404526Z passes170assertions, separate-UID silent PCM HDMI/speaker routing, System/Stop restoration, new session, shared rows/navigation,visible usable Refresh activation,4rotations/Fit-r0; no acoustic claim.11 lease JVM tests and controlled worker cases cover thrown/normalized policies, coalescing, stale results and failed old-epoch retry. Scoped UI expert approval recorded separately; prior failures retained. Android12 actual privilege, otherOS/OEM, Bluetooth/connection order, physical hotplug/Shizuku/helper death, explicit app routes/casts, acoustic playback, large-font/long/duplicate/error states, full Fit/rotation/accessibility/keyboard matrix and latency distributions remain unverified. No universal capability or crash-rollback guarantee. Current Black Shark Android11 read-only probe: shell routing permission denied, speaker/HDMI detected, required APIs present, preferred read rejected. Product unavailable explanation observed. Musicolet monitor play/pause and active AudioFlinger HDMI track verified, then paused; no acoustic or selectable-route pass. Five focused instrumentation attempts time out; diagnosis uses separate direct probe/UI evidence. Required mutation API signatures resolve before editability. See scoped change record.",
+      "criterion": "Shared Levels panel with session-only external dimming, explicit Android media volume and mute with stale-route rejection, and a session-only global default media output picker with actual endpoint capability, shared phone/monitor state, asynchronous pending/error feedback, owned baseline restoration and explicit cleanup/compatibility limits. Refresh outputs is visibly usable and enabled in phone/rotated/Fit menus and retains the picker.",
       "spec_section": "Functional Requirements",
       "spec_requirement": "FR-036",
       "coverage": "partial"
@@ -1905,7 +1940,7 @@
     },
     {
       "id": "DX-SHORTCUT-001",
-      "criterion": "A shared Restore workspace action works from phone or monitor Settings without pinning and is disabled when no snapshot exists or work is active. One saved workspace shortcut captures canonical app entries, explicit empty panes, Single/Split layout and rotation, then restores them through guarded ordered cleanup/start/layout/app/focus steps. Pinning, cancellation, recovery and partial failure are explicit. Collapsed status exposes restore progress/results, terminal notices expire once, and expanded status retains the full result. No external arbitrary command API or app-content snapshot.",
+      "criterion": "A shared Restore workspace action works from phone or monitor Settings without pinning and is disabled when no snapshot exists or work is active. One saved workspace shortcut captures canonical app entries, explicit empty panes, Single/Split layout and rotation, then restores them through guarded ordered cleanup/start/layout/app/focus steps. Pinning, cancellation, recovery and partial failure are explicit. Collapsed status exposes restore progress/results, terminal notices expire once, and expanded status retains the full result. No external arbitrary command API or app-content snapshot. Current and Saved workspace summaries are compact, and the replacement warning stays next to Restore.",
       "spec_section": "Functional Requirements",
       "spec_requirement": "FR-038",
       "suites": [

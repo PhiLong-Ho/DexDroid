@@ -62,6 +62,9 @@ and reset outcomes.
 5. **Given** the app is closed or another app has focus, **When** I save its
    App settings from either screen, **Then** the editor keeps the named package
    and applies its choices to the next launch and future phone scrolls.
+6. **Given** a named app editor, **When** I open its Launch orientation or Phone
+   scrolling row and return Up, **Then** its draft summary updates. Mode and
+   Speed are distinct groups. Save applies only the edited fields.
 
 ### Edge Cases
 

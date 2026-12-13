@@ -66,7 +66,7 @@ internal data class WorkspaceSnapshot(
             it.maximized = if (final) maximized else -1
         }
 
-    fun summary(): String {
+    fun summary(compact: Boolean = false): String {
         val apps =
             if (!split) first!!.label
             else {
@@ -83,6 +83,10 @@ internal data class WorkspaceSnapshot(
             if (!split) "Single view"
             else
                 "${if (vertical) "Up/down" else "Left/right"} · ${(ratio * 100).toInt()}/${100 - (ratio * 100).toInt()}"
+        if (compact) {
+            val fullscreen = if (maximized >= 0) " · ${position(maximized)} fullscreen" else ""
+            return "$layout · ${rotation * 90}°$fullscreen\n$apps"
+        }
         return "$apps\n$layout · ${rotation * 90}°" +
             if (split)
                 "\nSelected: ${position(selected)} · Fullscreen: ${if (maximized < 0) "Off" else position(maximized)}"

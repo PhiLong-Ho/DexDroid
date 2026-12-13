@@ -5,6 +5,20 @@ state and actions; the monitor omits the phone touchpad. Use `ControllerStyle`
 for shared components rather than copying color/spacing constants per menu.
 This document describes current tokens, not a new visual redesign.
 
+Settings → General → Appearance shows the current theme and opens a vertical
+radio list on both screens. Follow system is first and the Settings row pairs
+it with the active palette. Only Follow system adds a second group below the
+fixed choices, headed “When system is dark”, with Dim dark and Dark.
+Each visible radio group has one checked value. Existing manual choices persist. Dark uses the
+original near-black palette. Dim dark
+uses a charcoal canvas (`#1C1D21`) and softer text (`#E1E2E5`). Light uses a pale
+canvas (`#EDF0F2`), white panels and dark ink (`#24272B`).
+Use the native checked shape alongside the color. Checked choices and
+focus remain identifiable in every palette. The selection repaints current
+views in place and persists across sessions. Managed app pixels, Android
+keyboards, the phone-screen-off safety screen and black Fit bars retain their
+own appearance.
+
 Settings General → Device capabilities sits beside Diagnostic log on both screens.
 Use a shared scroll body, fixed plain Up/title/Close header, Refresh/Diagnostic log
 actions and six passive sections. Text verdicts distinguish prerequisites from
@@ -39,6 +53,9 @@ user explicitly delegates that choice. Preserve useful actions when removing a
 shortcut; confirm their new home if it is unclear. Group a help icon with the
 label it explains and balance opposing header actions around the centered group.
 
+Color literals in the table describe Dark. Other choices use their own palette
+for the same roles, including foreground icons and secondary text.
+
 | Token/component | Current contract |
 | --- | --- |
 | App canvas | Near-black `#080808`; native monitor content may belong to another app |
@@ -51,9 +68,10 @@ label it explains and balance opposing header actions around the centered group.
 | Row title/subtitle | 14 sp white; 12 sp `#9B9B9B` subtitle |
 | App row | At least 72 dp; 36 dp app icon, 12 dp text gap |
 | Search | At least 50 dp; single line; rounded row surface |
-| Menu header icons | Plain 24 dp white vector, transparent resting fill, no circle/border; bounded ripple/focus, meaningful content description and independent 48 dp target |
+| Menu header icons | Plain 24 dp foreground vector, transparent resting fill, no circle/border; bounded ripple/focus, meaningful content description and independent 48 dp target |
 | Selection | Real checked state, white checked/gray unchecked; never color alone |
-| Main controls | One equal row: Apps/Rotate/Layout/Audio; desktop action in status, App settings in Settings |
+| Display & Audio | Levels opens two labelled sliders with 48dp targets and Reset or Mute, then output selection. Level edits retain the page. |
+| Main controls | One equal row: Apps/Rotate/Layout/Levels; desktop action in status, App settings in Settings |
 | Optional phone-screen control | Plain 48 dp title-row icon immediately before Settings on phone and monitor Controls; reveal via Settings → Display, default Off; always retain monitor restore while off/pending/uncertain |
 | Status | One shared status card; monitor state slightly emphasized, current settings readable |
 
@@ -86,6 +104,10 @@ persisted, logged or synchronized. Material design settled in
 Current private capture locations/hashes and review limits are indexed in
 [menu readability references](ui-references/menu-readability.json). Keep this
 index current when changing the pictured controls; raw device images stay private.
+The [appearance references](ui-references/appearance.json) cover the theme
+selector and concise help on the phone and in all four monitor rotations.
+The [historical selector references](ui-references/system-theme.json) show
+an earlier selector. The public build has three fixed palettes and two night choices.
 See the [pane orientation references](ui-references/split-orientation.json) for
 split app settings, rotation and workspace captures.
 See the [split workflow references](ui-references/split-workflow.json) for the
@@ -107,6 +129,9 @@ existing consequential actions. Labels and text wrap and grow; never shrink
 text or clip it to preserve a fixed card height.
 
 User guide remains one continuous offline page in its current topic order.
+Keep topics short and lead with actions. Labeled diagrams supply the gesture
+reference. Keep detailed recovery in the relevant feature pages and show
+warnings before consequential actions.
 The phone Touchpad Info dialog reuses the five passive gesture sketches and short
 native labels, followed by separated Scroll/pointer-idle/Diagnostic log bullets.
 Use the shared panel and plain Close header; keep the header fixed while the body
@@ -136,7 +161,7 @@ ellipsis and their complete accessible text. Keep a fixed 54 dp header and
 With edge navigation Off, the reserved bottom taskbar height is 4% of the full
 output's shorter edge, rounded to pixels and independent of app DPI. Square action
 targets equal bar height; white glyphs use half its height and the gap uses one
-sixth, all rounded to pixels. Use black chrome without labels/circles/separator;
+sixth, all rounded to pixels. Use themed chrome without labels/circles/separator;
 keep bounded feedback, tooltips and accessible names. This user-selected fixed
 ratio has no size override and is a taskbar-only exception to 48dp targets.
 The two actions form one compact centered horizontal group within the strip. Native single/split
@@ -209,6 +234,9 @@ pane. Rotate presents the same monitor output choices across modes. In Split it
 also lists the current apps with their live pane orientation. Saved launch
 preferences live in the named App settings editor. In expanded status, use the
 launcher preference reader and show live and saved orientation separately.
+Choose a one-time angle with the same radio row styling in Single and Split.
+The named app editor summarizes Launch orientation and Phone scrolling, with
+separate Mode and Speed controls and a Save action for the named draft.
 Scrolling keeps the write target aligned with the displayed app. Disable edits
 if the target changes and provide a way to reopen.
 Protected-screen guidance is confined to a visible protected pane.
@@ -219,7 +247,7 @@ action at the right. Center the complete label/help group between the balanced
 edge actions, rather than centering the label alone. The header consumes its own contact
 sequences independently from pad gestures. Save/Reset app and a Scroll shortcut live
 in Settings > App settings on both surfaces; desktop Start/Stop lives in status with a
-plain white stateful icon with no resting fill, circle or border; retain its
+plain stateful foreground icon with no resting fill, circle or border; retain its
 independent 48 dp target, bounded ripple and accessible action name. Keep Settings in the app header.
 
 Menu navigation follows [Android navigation principles](https://developer.android.com/guide/navigation/principles):

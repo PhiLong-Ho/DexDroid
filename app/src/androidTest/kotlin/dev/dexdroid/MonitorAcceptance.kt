@@ -10,7 +10,10 @@ import java.util.concurrent.*
 import java.util.function.BooleanSupplier
 
 /** Injects real physical-monitor events; checks external app and native shell outcomes. */
-class MonitorAcceptance(private val runner: Instrumentation?) {
+class MonitorAcceptance(
+    private val runner: Instrumentation?,
+    private val appearanceOnly: Boolean = false,
+) {
     private var session: SessionService? = null
     private var binding: ServiceConnection? = null
     private var phone: Activity? = null
@@ -199,6 +202,17 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
 
     @Throws(Exception::class)
     private fun click(tag: String?) {
+        if (appearanceOnly) {
+            main {
+                val view = session!!.monitorShellView()!!.findViewWithTag<View>(tag)
+                check(
+                    view != null && view.isShown && view.isEnabled && view.isClickable,
+                    "activate monitor view $tag",
+                )
+                view!!.performClick()
+            }
+            return
+        }
         val rect = Rect()
         main({
             val root = session!!.monitorShellView()
@@ -334,7 +348,7 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
                 )
                 if (value == "settings") {
                     check(
-                        MenuReadabilityAssertions.settings(session!!.monitorShellView()!!) == 22,
+                        MenuReadabilityAssertions.settings(session!!.monitorShellView()!!) == 23,
                         "monitor Settings labeled vectors and independent native controls",
                     )
                     val version =
@@ -405,7 +419,7 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
                     "monitor-layout",
                     "monitor-audio",
                 )
-            val labels = arrayOf<String?>("Apps", "Rotate", "Layout", "Audio")
+            val labels = arrayOf<String?>("Apps", "Rotate", "Layout", "Levels")
             val first = root!!.findViewWithTag<android.widget.LinearLayout?>("monitor-row-1")
             check(
                 root!!.findViewWithTag<View?>("monitor-row-2") == null,
@@ -561,6 +575,158 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
     }
 
     @Throws(Exception::class)
+    private fun appearanceFlow(rotation: Int) {
+        val current = session!!
+        val root = current.monitorShellView()!!
+        val display = current.id
+        main { SettingsSearchAssertions.query(root, "monitor", "theme", setOf("appearance")) }
+        click("monitor-appearance")
+        page("appearance")
+        val panel = root.findViewWithTag<View>("monitor-panel")
+        try {
+            for ((index, theme) in
+                listOf(
+                    1 to ControllerAppearance.DIM,
+                    2 to ControllerAppearance.LIGHT,
+                    0 to ControllerAppearance.DARK,
+                )) {
+                click("monitor-appearance-$index")
+                main {
+                    val choice =
+                        root.findViewWithTag<android.widget.RadioButton>(
+                            "monitor-appearance-$index"
+                        )
+                    check(
+                        !root
+                            .findViewWithTag<android.widget.RadioButton>(
+                                "monitor-appearance-system"
+                            )
+                            .isChecked &&
+                            (0..2).count {
+                                root
+                                    .findViewWithTag<android.widget.RadioButton>(
+                                        "monitor-appearance-$it"
+                                    )
+                                    .isChecked
+                            } == 1,
+                        "monitor appearance has exactly one checked choice",
+                    )
+                    val background = panel.background as android.graphics.drawable.GradientDrawable
+                    val phoneStop =
+                        phone!!
+                            .window
+                            .decorView
+                            .findViewWithTag<android.widget.ImageButton>("phone-stop")
+                    check(
+                        choice.isChecked &&
+                            background.color?.defaultColor == theme.fill(18) &&
+                            phoneStop.imageTintList?.defaultColor == theme.foreground,
+                        "monitor selection repaints phone and monitor ${theme.title} rotation $rotation",
+                    )
+                    check(
+                        current.id == display &&
+                            current.monitorShellView() === root &&
+                            root.findViewWithTag<View>("monitor-panel") === panel,
+                        "monitor appearance preserves panel and desktop rotation $rotation",
+                    )
+                }
+                Thread.sleep(350)
+                textScreenshot("appearance-$index-r$rotation")
+            }
+            click("monitor-appearance-system")
+            main {
+                val follow =
+                    root.findViewWithTag<android.widget.RadioButton>("monitor-appearance-system")
+                val palette = ControllerAppearance.read(phone)
+                val background = panel.background as android.graphics.drawable.GradientDrawable
+                check(
+                    follow.isChecked &&
+                        current.fixedAppearance() == null &&
+                        background.color?.defaultColor == palette.fill(18) &&
+                        current.id == display,
+                    "monitor follows phone appearance in place at rotation $rotation",
+                )
+            }
+            Thread.sleep(350)
+            textScreenshot("appearance-system-r$rotation")
+            if (appearanceOnly && rotation == 0) verifyEmulatorNightChanges(root, panel, display)
+        } finally {
+            main { current.setAppearance(ControllerAppearance.DARK) }
+        }
+        click("monitor-up")
+        page("settings")
+        main {
+            val editor = root.findViewWithTag<android.widget.EditText>("monitor-settings-search")
+            check(
+                editor.text.toString() == "theme",
+                "monitor appearance retains search on Up $rotation",
+            )
+            editor.setText("")
+        }
+    }
+
+    /** Exercise actual configuration delivery without changing a physical phone's settings. */
+    private fun verifyEmulatorNightChanges(root: View, panel: View, display: Int) {
+        fun shell(command: String) = DeviceTestSupport.shell(runner, command)?.trim()
+        if (shell("getprop ro.kernel.qemu") != "1") return
+        val original = shell("cmd uimode night")?.substringAfterLast(' ')
+        if (original != "yes" && original != "no") return
+        val current = session!!
+        fun changeMode(mode: String, expected: ControllerAppearance) {
+            shell("cmd uimode night $mode")
+            await(
+                {
+                    var ready = false
+                    main {
+                        val palette =
+                            (panel.background as android.graphics.drawable.GradientDrawable).color
+                        val canvas =
+                            phone!!
+                                .window
+                                .decorView
+                                .findViewWithTag<View>("phone-controller-scroll")
+                        val phoneColor =
+                            (canvas.background as android.graphics.drawable.ColorDrawable).color
+                        ready =
+                            ControllerAppearance.isNight(current.resources.configuration.uiMode) ==
+                                (mode == "yes") &&
+                                palette?.defaultColor == expected.fill(18) &&
+                                phoneColor == expected.fill(8)
+                    }
+                    ready
+                },
+                "live Android night $mode paints both screens with ${expected.title}",
+            )
+            main {
+                check(
+                    current.id == display &&
+                        current.monitorShellView() === root &&
+                        root.findViewWithTag<View>("monitor-panel") === panel &&
+                        panel.isAttachedToWindow &&
+                        !phone!!.isDestroyed &&
+                        current.monitorShellPage() == "appearance",
+                    "live Android night $mode retains both hosts, display and Appearance",
+                )
+            }
+        }
+        try {
+            changeMode("no", ControllerAppearance.LIGHT)
+            click("monitor-night-DARK")
+            changeMode("no", ControllerAppearance.LIGHT)
+            changeMode("yes", ControllerAppearance.DARK)
+            click("monitor-night-DIM")
+            changeMode("yes", ControllerAppearance.DIM)
+            textScreenshot("follow-night")
+            click("monitor-appearance-1")
+            changeMode("no", ControllerAppearance.DIM)
+            click("monitor-appearance-system")
+            changeMode("no", ControllerAppearance.LIGHT)
+        } finally {
+            shell("cmd uimode night $original")
+        }
+    }
+
+    @Throws(Exception::class)
     private fun navigationFlow(rotation: Int) {
         check(
             (session!!
@@ -591,6 +757,7 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
         click("monitor-settings")
         page("settings")
         settingsSearchFlow(rotation)
+        appearanceFlow(rotation)
         click("monitor-user-guide")
         page("user-guide")
         for (i in 0..12) check(
@@ -1113,7 +1280,17 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
                 "Landscape 180\u00b0",
                 "Portrait 270\u00b0",
             )) exactText(value)
-        main({ MenuReadabilityAssertions.actionChevron(session!!.monitorShellView()!!) })
+        main({
+            val chooser = session!!.monitorShellView()!!
+            val angles =
+                (0..3).map {
+                    chooser.findViewWithTag<android.widget.RadioButton>("monitor-once-$it")
+                }
+            check(
+                angles.all { it != null } && angles.count { it?.isChecked == true } == 1,
+                "monitor Single launch shows four radio rows with a checked default",
+            )
+        })
         textScreenshot("app-rotation")
         resume()
     }
@@ -1245,6 +1422,62 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
         }
     }
 
+    private fun appearanceSurfaces() {
+        val current = session!!
+        val monitorField =
+            SessionService::class.java.getDeclaredField("monitor").apply { isAccessible = true }
+        fun shell(): MonitorShell {
+            val monitor = monitorField.get(current)
+            return monitor.javaClass
+                .getDeclaredField("shell")
+                .apply { isAccessible = true }
+                .get(monitor) as MonitorShell
+        }
+        results.append(PhoneMenuAcceptance(runner, phone as MainActivity, current).runAppearance())
+        try {
+            for (rotation in 0..3) {
+                main { current.rotate(rotation, false) }
+                await(
+                    { !current.busy && current.rotation == rotation },
+                    "appearance display ready $rotation",
+                )
+                main { shell().show("controls") }
+                page("controls")
+                click("monitor-settings")
+                page("settings")
+                appearanceFlow(rotation)
+                click("monitor-user-guide")
+                page("user-guide")
+                val root = current.monitorShellView()!!
+                val scroll = root.findViewWithTag<android.widget.ScrollView>("monitor-menu-scroll")
+                MenuReadabilityAssertions.revealDiagram(runner!!, root, "touchpad")
+                main {
+                    val position = scroll.scrollY
+                    current.setAppearance(ControllerAppearance.LIGHT)
+                    check(
+                        scroll === root.findViewWithTag<View>("monitor-menu-scroll") &&
+                            scroll.scrollY == position,
+                        "appearance preserves scrolled guide at rotation $rotation",
+                    )
+                    check(
+                        MenuReadabilityAssertions.guide(root) > 50,
+                        "short guide and diagrams remain readable in Light",
+                    )
+                }
+                textScreenshot("guide-light-r$rotation")
+                main { current.setAppearance(ControllerAppearance.DARK) }
+                click("monitor-close")
+                page("closed")
+            }
+        } finally {
+            main {
+                current.setAppearance(ControllerAppearance.DARK)
+                if (current.monitorShellView() != null) shell().close()
+                if (!current.busy) current.rotate(originalRotation, false)
+            }
+        }
+    }
+
     @Throws(Exception::class)
     fun run(): String {
         try {
@@ -1270,12 +1503,20 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
             check(ready.await(5, TimeUnit.SECONDS), "monitor controller bound")
             await({ session!!.id >= 0 && !session!!.busy }, "automatic monitor desktop ready")
             preferences = HashMap<String?, Any?>(session!!.prefs!!.getAll()!!)
-            session!!.prefs!!.edit()!!.remove("statusExpanded")!!.apply()
+            val statusFixture = session!!.prefs!!.edit()
+            if (appearanceOnly) statusFixture.putBoolean("statusExpanded", false)
+            else statusFixture.remove("statusExpanded")
+            statusFixture.apply()
             originalRotation = session!!.rotation
             main({
                 session!!.setMonitorNavigationEnabled(true)
                 session!!.setMonitorTouchEnabled(true)
+                session!!.setAppearance(ControllerAppearance.DARK)
             })
+            if (appearanceOnly) {
+                appearanceSurfaces()
+                return results.toString()
+            }
             val test = ComponentName(runner!!.getTargetContext()!!, InputTestActivity::class.java!!)
             textMenus(test)
             for (r in 0..3) {
@@ -1707,6 +1948,7 @@ class MonitorAcceptance(private val runner: Instrumentation?) {
             throw RuntimeException(results.toString() + "FAIL monitor acceptance", error)
         } finally {
             restore()
+            if (appearanceOnly && preferences != null) main { session!!.notifyUi() }
             if (bound) runner!!.getTargetContext()!!.unbindService(binding!!)
         }
     }

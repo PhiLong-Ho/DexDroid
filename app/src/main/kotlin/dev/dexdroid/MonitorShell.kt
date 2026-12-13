@@ -82,7 +82,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
     private var pendingDestination: SessionService.AppSelection? = null
     private var paneApp: PaneApp? = null
     private var scrollEditorTarget: SessionService.ScrollEditorTarget? = null
-    private var profileApp: AppCatalog.Entry? = null
+    private var profileEditor: AppProfileEditor? = null
     private var profileQuery = ""
     private val appListStates = mutableMapOf<String, android.os.Parcelable>()
     private var pendingAppName: String? = ""
@@ -775,7 +775,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
 
     private fun section(parent: LinearLayout, value: String?) {
         val view = text(value, 10)
-        view.setTextColor(Color.rgb(145, 145, 145))
+        style!!.muted(view, 145)
         view.setLetterSpacing(.14f)
         view.setPadding(dp(4f), dp(14f), 0, dp(6f))
         parent.addView(view)
@@ -823,6 +823,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         value: java.util.function.Supplier<String?>?,
         action: Runnable?,
         icon: Int = 0,
+        opensPage: Boolean = true,
     ) {
         val line = style!!.settingRow(parent!!, icon)
         line.setTag(tag)
@@ -830,16 +831,10 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         line.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
         labels.addView(text(label, 14))
         val current = text("", 12)
-        current.setTextColor(Color.rgb(155, 155, 155))
+        style!!.muted(current)
         current.setPadding(0, dp(4f), 0, 0)
         labels.addView(current)
-        val arrow = ImageView(context)
-        arrow.setImageResource(R.drawable.ic_chevron)
-        arrow.tag = "menu-action-chevron"
-        arrow.setImageTintList(android.content.res.ColorStateList.valueOf(Color.GRAY))
-        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
-        arrow.setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
-        line.addView(arrow, LinearLayout.LayoutParams(dp(32f), dp(40f)))
+        if (opensPage) style!!.settingChevron(line)
         updates.add({
             current.setText(value!!.get())
             line.setContentDescription(label + ", " + value!!.get())
@@ -865,7 +860,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         labels.addView(text(label, 14))
         val current =
             text("", 12).apply {
-                setTextColor(Color.rgb(155, 155, 155))
+                style!!.muted(this)
                 setPadding(0, dp(4f), 0, 0)
             }
         labels.addView(current)
@@ -873,18 +868,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         val view = Switch(context)
         view.setTag(tag)
         view.setContentDescription(label)
-        view.setThumbTintList(
-            android.content.res.ColorStateList(
-                arrayOf<IntArray?>(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(Color.WHITE, Color.GRAY),
-            )
-        )
-        view.setTrackTintList(
-            android.content.res.ColorStateList(
-                arrayOf<IntArray?>(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(Color.rgb(95, 95, 95), Color.rgb(45, 45, 45)),
-            )
-        )
+        style!!.styleSwitch(view)
         line.addView(view, LinearLayout.LayoutParams(dp(52f), dp(48f)))
         line.setOnClickListener { view.toggle() }
         updates.add({
@@ -915,11 +899,6 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         } catch (e: Exception) {
             return session!!.activePackage
         }
-    }
-
-    private fun speed(): String {
-        return if (session!!.scrollSpeed() < .35f) "Slow 20%"
-        else if (session!!.scrollSpeed() < .75f) "Normal 50%" else "Fast 100%"
     }
 
     /** The ROM's system IME is hidden behind Presentation and cannot follow its rotation. */
@@ -1037,7 +1016,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         val hint = text("", 12)
         hint.setPadding(0, dp(10f), 0, dp(10f))
         hint.setTag("monitor-app-target")
-        hint.setTextColor(Color.LTGRAY)
+        style!!.muted(hint, 204)
         hint.text = launcher.hint()
         parent!!.addView(hint)
         val loading = style!!.CatalogStatus("monitor-app-loading")
@@ -1099,11 +1078,23 @@ class MonitorShell(private val session: SessionService?, private val displayCont
         list.setOnItemLongClickListener({ p, v, index, id ->
             if (launcher.bound || session!!.splitEnabled() || !launcher.current())
                 return@setOnItemLongClickListener true
-            val app = filtered.get(index)
-            pendingDestination = null
-            pendingApp = app!!.component
-            pendingAppName = app!!.name
-            show("app-rotation")
+            val app = filtered.getOrNull(index) ?: return@setOnItemLongClickListener true
+            if (v.isAttachedToWindow) {
+                list.post {
+                    if (
+                        page == "home" &&
+                            launcherActions === launcher &&
+                            v.isAttachedToWindow &&
+                            launcher.current() &&
+                            session?.splitEnabled() == false
+                    ) {
+                        pendingDestination = null
+                        pendingApp = app.component
+                        pendingAppName = app.name
+                        show("app-rotation")
+                    }
+                }
+            }
             true
         })
         search.addTextChangedListener(
@@ -1254,8 +1245,8 @@ class MonitorShell(private val session: SessionService?, private val displayCont
             panel!!.setTag("monitor-panel")
             panel!!.setClickable(true)
             panel!!.setPadding(dp(14f), dp(6f), dp(14f), dp(12f))
-            panel!!.setBackground(style!!.surface(8, 14, 40))
-            if (page != "controls") style!!.menuPanel(panel!!)
+            if (page == "controls") style!!.surfaceOn(panel!!, 8, 14, 40)
+            else style!!.menuPanel(panel!!)
             panel!!.setTag("monitor-panel")
             val height =
                 if (page == "controls") -2 else Math.min(dp(560f), session!!.appHeight() - dp(48f))
@@ -1283,14 +1274,17 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                 text(
                     if (page == "protected-help") ProtectedScreenGuide.TITLE
                     else if (page == "layout") "Layout"
-                    else if (page == "audio") "Audio output"
+                    else if (page == "audio") "Display & Audio"
+                    else if (page == "appearance") "Appearance"
                     else if (page == "debugging-off") "Turn off Developer Mode"
                     else if (page == "home") launcherActions?.title() ?: "Open on monitor"
                     else if (page == "controls") "DexDroid"
                     else if (page == "rotation") "Rotate"
                     else if (page == "pane-orientation") paneApp?.label
                     else if (page == "app-profile-picker") "Choose an app"
-                    else if (page == "app-profile") profileApp?.name
+                    else if (page == "app-profile") profileEditor?.name
+                    else if (page == "app-profile-orientation") "Launch orientation"
+                    else if (page == "app-profile-scroll") "Phone scrolling"
                     else if (page == "scroll") "Scrolling"
                     else if (page == "pointer-size") "Pointer size"
                     else if (page == "app-rotation") pendingAppName
@@ -1352,7 +1346,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                 searchEditor = editor
                 val picker =
                     AppProfilePicker(catalog, style!!, panel!!, editor, "monitor") {
-                        profileApp = it
+                        profileEditor = AppProfileEditor(session!!, it, "monitor")
                         show("app-profile")
                     }
                 searchResults = picker.list
@@ -1404,12 +1398,16 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                         { show("layout") },
                     )
                     iconButton(
-                        first,
-                        R.drawable.ic_audio,
-                        "Audio",
-                        "monitor-audio",
-                        { show("audio") },
-                    )
+                            first,
+                            R.drawable.ic_levels,
+                            "Levels",
+                            "monitor-audio",
+                            { show("audio") },
+                        )
+                        .apply {
+                            contentDescription = "Levels, Display & Audio"
+                            tooltipText = "Display & Audio"
+                        }
                 } else if (page == "audio") {
                     val menuOwner = panel
                     val audioPanel =
@@ -1477,25 +1475,23 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                         orientationChoices(body, style!!, "monitor-once", "Follow pane", saved) {
                             if (session!!.launchSelection(destination, component, it.code)) close()
                         }
-                    } else
-                        for (i in 0..3) {
-                            val selected = i
-                            item(
-                                body,
-                                rotations!![i],
-                                "monitor-once-" + i,
-                                { "This launch only" },
-                                {
-                                    val app = pendingApp
-                                    if (
-                                        (app != null &&
-                                            launcherActions != null &&
-                                            launcherActions!!.launch(app, selected, 0))
-                                    )
-                                        close()
-                                },
+                    } else if (component != null) {
+                        section(body, "THIS LAUNCH ONLY")
+                        monitorAngleChoices(
+                            body,
+                            style!!,
+                            rotations!!,
+                            "monitor-once",
+                            session!!.singleLaunchAngle(component.packageName),
+                            launchOnTap = true,
+                        ) { angle ->
+                            if (
+                                pendingApp == component &&
+                                    launcherActions?.launch(component, angle, 0) == true
                             )
+                                close()
                         }
+                    }
                 } else if (page == "scroll") {
                     val editor =
                         AppScrollPanel(
@@ -1536,16 +1532,19 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                         choices.check(if (value < 1.3f) 301 else if (value < 2) 302 else 303)
                     })
                 } else if (page == "app-profile") {
-                    val app = profileApp ?: return
-                    appProfileEditor(
-                        session!!,
+                    val editor = profileEditor ?: return
+                    editor.summary(
                         style!!,
                         body,
                         panel!!,
-                        app,
-                        "monitor",
+                        { show("app-profile-orientation") },
+                        { show("app-profile-scroll") },
                         ::navigateBack,
                     )
+                } else if (page == "app-profile-orientation") {
+                    profileEditor?.orientations(style!!, body, ::navigateBack)
+                } else if (page == "app-profile-scroll") {
+                    profileEditor?.scrolling(style!!, body)
                 } else if (page == "app-settings") {
                     item(
                         body,
@@ -1557,38 +1556,43 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                     )
                     val pkg = session!!.activePackage.orEmpty()
                     if (pkg.isNotEmpty()) {
-                        body.addView(text(appName(), 14))
+                        style!!.readingHeading(body, "Active on monitor · ${appName()}")
                         item(
                             body,
-                            "Scrolling",
+                            "Phone scrolling",
                             "monitor-scroll",
-                            {
-                                (if (session!!.swipeScrolling()) "Swipe" else "Wheel") +
-                                    " · " +
-                                    speed()
-                            },
+                            { ScrollOptions.summary(session!!.appProfile(pkg)) },
                             { if (session!!.activePackage == pkg) show("scroll") },
                             icon = R.drawable.ic_scroll,
                         )
                         item(
                             body,
-                            "Save app settings",
+                            "Save current app setup",
                             "monitor-save",
                             { "Save rotation and current app preferences" },
                             Runnable {
                                 if (session!!.activePackage == pkg) session!!.saveAppSettings()
                             },
                             icon = R.drawable.ic_save,
+                            opensPage = false,
                         )
                         item(
                             body,
-                            "Reset app settings",
+                            "Reset current app settings",
                             "monitor-reset",
-                            { "Restore defaults for " + pkg },
+                            { "Restore the app’s defaults" },
                             Runnable {
                                 if (session!!.activePackage == pkg) session!!.resetAppSettings()
                             },
                             icon = R.drawable.ic_reset,
+                            opensPage = false,
+                        )
+                    } else {
+                        body.addView(
+                            style!!.readingLabel(
+                                "Choose an installed app to edit its settings.",
+                                12,
+                            )
                         )
                     }
                 } else if (page == "settings") {
@@ -1612,11 +1616,11 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                     panel!!.addView(searchKeyboard, LinearLayout.LayoutParams(-1, -2))
                     item(
                         body,
-                        "Audio output",
+                        "Display & Audio",
                         "monitor-audio-settings",
                         { session!!.audioState().route },
                         { show("audio") },
-                        icon = R.drawable.ic_audio,
+                        icon = R.drawable.ic_levels,
                     )
                     search.bind("audio", body.getChildAt(body.childCount - 1))
                     item(
@@ -1781,6 +1785,15 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                     search.section(body.getChildAt(body.childCount - 1))
                     item(
                         body,
+                        "Appearance",
+                        "monitor-appearance",
+                        { session!!.appearanceSummary() },
+                        { show("appearance") },
+                        icon = R.drawable.ic_appearance,
+                    )
+                    search.bind("appearance", body.getChildAt(body.childCount - 1))
+                    item(
+                        body,
                         "Device capabilities",
                         "monitor-capabilities",
                         { "Current readiness and observed results" },
@@ -1883,6 +1896,9 @@ class MonitorShell(private val session: SessionService?, private val displayCont
                     val profiles = MonitorProfilesPanel(context, session!!, true)
                     body.addView(profiles)
                     updates.add(Runnable({ profiles.refresh() }))
+                } else if (page == "appearance") {
+                    val refresh = addAppearanceChoices(session!!, style!!, body, "monitor")
+                    updates.add(Runnable { refresh() })
                 } else if (page == "display") {
                     body.addView(text(session!!.capabilities(), 12))
                     if (session!!.external != null) {
@@ -2021,6 +2037,7 @@ class MonitorShell(private val session: SessionService?, private val displayCont
     // Pane bounds are physical workspace pixels, independent of locale reading order.
     @android.annotation.SuppressLint("RtlHardcoded")
     fun refresh() {
+        root?.let { style?.refreshAppearance(it) }
         syncViewport()
         session!!.syncNativeKeyboardHost(this)
         launchNotice?.render(

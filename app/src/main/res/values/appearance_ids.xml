@@ -1,0 +1,8 @@
+<resources>
+    <item
+        name="appearance_bindings"
+        type="id" />
+    <item
+        name="appearance_applied"
+        type="id" />
+</resources>

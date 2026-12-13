@@ -10,9 +10,9 @@ internal object SettingsSearch {
         listOf(
             Entry(
                 "audio",
-                "Audio output",
+                "Display & Audio",
                 "Audio",
-                "sound speaker earbud bluetooth hdmi music media",
+                "audio output levels sound speaker earbud bluetooth hdmi music media brightness dimming volume mute unmute",
             ),
             Entry(
                 "app",
@@ -86,6 +86,12 @@ internal object SettingsSearch {
             Entry("pointer-size", "Pointer size", "Input", "mouse touchpad cursor arrow scale"),
             Entry("scroll", "Scroll direction", "Input", "reverse reversed invert wheel"),
             Entry("center", "Center pointer", "Input", "mouse cursor recenter"),
+            Entry(
+                "appearance",
+                "Appearance",
+                "General",
+                "theme dark dim light color colour contrast follow system automatic night",
+            ),
             Entry(
                 "capabilities",
                 "Device capabilities",

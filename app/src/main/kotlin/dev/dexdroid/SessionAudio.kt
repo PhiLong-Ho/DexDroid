@@ -39,6 +39,14 @@ internal class SessionAudio(private val main: Handler, private val changed: () -
         changed()
     }
 
+    // Share the routing worker. A pending switch must settle before a level request.
+    fun submitLevel(task: Runnable): Boolean =
+        synchronized(lock) {
+            if (closing || desired == null || state.pending) return false
+            worker.execute(task)
+            true
+        }
+
     fun select(key: String) {
         synchronized(lock) {
             if (desired == null || state.pending || !state.available || closing) return

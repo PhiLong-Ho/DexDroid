@@ -25,6 +25,15 @@ Verification details and raw evidence live in [testresults](testresults/README.m
 - Organized historical logs and selected visual evidence under versioned
   `testresults/` folders; new device runs use version/timestamp directories.
 
+## [0.22.0]
+
+- Open Levels on either controller to dim the monitor until Stop. Adjust media volume or mute on supported Android 13+ routes.
+- Follow the system theme or choose Light, Dim dark or Dark. Find shorter instructions and illustrated gestures in the guide.
+- Fill portrait-shaped split panes correctly and keep the other pane in place when rotating an app.
+- Fix a crash when holding an app to choose its orientation and simplify rotation, app settings and workspace controls.
+
+See the [release record](docs/changes/release-0.22.0.md) for scope and verification limits.
+
 ## [0.21.0]
 
 - Rotate either split app independently with Follow pane, portrait, landscape and

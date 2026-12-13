@@ -22,14 +22,15 @@ internal class DebuggingOffPanel(
     private val cancelAction: Button
 
     init {
-        style.readingHeading(parent, "Before turning off Developer Mode", R.drawable.ic_stop)
-        style.paragraph(parent, "Turn off USB debugging, Wireless debugging and Developer options.")
+        style.paragraph(
+            parent,
+            "Stops the desktop and turns off USB and Wireless debugging and Developer options.",
+        )
         style.instructionList(
             parent,
             listOf(
-                "This stops the DexDroid desktop and may stop Shizuku, computer ADB and other apps using them.",
-                "Saved pairing and app authorizations are retained. Banking-app acceptance is not guaranteed.",
-                "Results continue on the phone after the monitor closes.",
+                "Shizuku, computer ADB and dependent apps may disconnect. Results appear on the phone.",
+                "Pairing and authorizations are kept. Banking apps may still restrict access.",
             ),
         )
         result = style.readingLabel("")

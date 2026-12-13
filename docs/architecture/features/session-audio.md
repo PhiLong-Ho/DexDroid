@@ -4,6 +4,15 @@
 
 ## Scope and source
 
+[LevelsPanel](../../../app/src/main/kotlin/dev/dexdroid/LevelsPanel.kt) shares
+[SessionLevels](../../../app/src/main/kotlin/dev/dexdroid/SessionLevels.kt)
+and [MediaLevel](../../../app/src/main/kotlin/dev/dexdroid/MediaLevel.kt).
+[SessionService](../../../app/src/main/kotlin/dev/dexdroid/SessionService.kt)
+owns the external frame foreground. The normal MODIFY_AUDIO_SETTINGS permission
+supports media volume independently of the privileged output policy.
+Android cannot atomically compare the route and change volume. Check again
+before writing, read back and report uncertainty. Never compensate on a new route.
+
 This is phone-wide default MEDIA policy, not per-display audio isolation. Android
 product strategy APIs are hidden/privileged and capability-gated. Source:
 [SessionAudio](../../../app/src/main/kotlin/dev/dexdroid/SessionAudio.kt),
@@ -28,9 +37,13 @@ strict synthetic media routing/acoustic verification and does not replace it.
 
 ```mermaid
 flowchart LR
-    Phone[Phone Audio shortcut or Settings] --> UI[Shared AudioPanel]
+    Phone[Phone Levels shortcut or Settings] --> UI[Shared AudioPanel]
     Monitor[Monitor controls or Settings] --> UI
     UI --> State[SessionService authoritative audio state]
+    State --> Frame[External frame dimming]
+    State --> Levels[SessionLevels]
+    Levels --> Client
+    Client --> Volume[Android media volume]
     State --> Client[SessionAudio serial coalescing worker]
     Client --> IPC[Primary helper audio IPC]
     IPC --> Router[AudioRouter shell identity]
@@ -51,6 +64,14 @@ sequenceDiagram
     participant C as SessionAudio worker
     participant R as Primary AudioRouter
     participant A as Android audio policy
+    participant F as Monitor frame
+    U->>F: Dim live or reset
+    U->>C: Commit volume or mute
+    C->>A: Verify current route and range
+    opt Current session and matching snapshot
+        C->>A: Change media stream and read back
+    end
+    C-->>U: Observed level or unavailable
     U->>C: Current session requests output
     C->>R: Begin with epoch and owner Binder
     R->>A: Probe shell permission and required APIs then resolve MEDIA

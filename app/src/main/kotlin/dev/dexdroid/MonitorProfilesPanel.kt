@@ -1,7 +1,6 @@
 package dev.dexdroid
 
 import android.content.Context
-import android.graphics.Color
 import android.text.InputFilter
 import android.view.View
 import android.widget.Button
@@ -44,7 +43,7 @@ class MonitorProfilesPanel(
     private fun text(value: String?, tag: String?): TextView {
         val view = style!!.label(value, 12)
         view.setTag(tag)
-        view.setTextColor(Color.LTGRAY)
+        style!!.muted(view, 204)
         view.setPadding(0, style!!.dp(6f), 0, style!!.dp(6f))
         style!!.readingSpacing(view)
         addView(view)

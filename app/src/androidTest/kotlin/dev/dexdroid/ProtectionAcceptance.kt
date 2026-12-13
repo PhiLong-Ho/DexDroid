@@ -198,6 +198,11 @@ class ProtectionAcceptance(private val runner: Instrumentation?) {
         check(text != null && text!!.isShown(), prefix!! + " guide is visible")
         val content = text!!.getText()!!.toString()
         check(content == ProtectedScreenGuide.TEXT, prefix!! + " uses identical offline guide")
+        check(
+            content.indexOf("screenshots and thumbnails") <
+                content.indexOf("Optional Chrome workaround"),
+            "$prefix privacy warning appears before the Chrome steps",
+        )
         for (required in
             arrayOf<String?>(
                 "chrome://flags/#incognito-screenshot",

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "6a189eda14a913de8d48f01a26ff3db9e363a8c30ce559c241931aa75d9954e1",
+  "archive_bytes": 1240,
+  "file_count": 1,
+  "raw_bytes": 1081,
+  "created_utc": "2026-12-10T13:11:56.099492+00:00",
+  "context": {
+    "scope": "Scoped Android 16 native Single hold and physical build check. Fresh Split was blocked.",
+    "packaging_commit": "b18252f2a67df60135ab8421a1acdee4bc99ec05",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\0.21.0-rotation-android16\\evidence.zip"
+  }
+}

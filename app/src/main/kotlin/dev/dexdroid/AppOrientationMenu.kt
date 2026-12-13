@@ -63,13 +63,19 @@ internal fun monitorAngleChoices(
     labels: Array<out String?>,
     tag: String,
     selected: Int,
+    launchOnTap: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
     val choices = RadioGroup(parent.context)
     parent.addView(choices)
-    for (angle in 0..3) style.choice(choices, labels[angle], "$tag-$angle", 101 + angle)
+    for (angle in 0..3) {
+        val row = style.choice(choices, labels[angle], "$tag-$angle", 101 + angle)
+        if (launchOnTap) row.setOnClickListener { onSelect(angle) }
+    }
     choices.check(101 + selected)
-    choices.setOnCheckedChangeListener { _, checked ->
-        if (checked in 101..104) onSelect(checked - 101)
+    if (!launchOnTap) {
+        choices.setOnCheckedChangeListener { _, checked ->
+            if (checked in 101..104) onSelect(checked - 101)
+        }
     }
 }

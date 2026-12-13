@@ -9,6 +9,60 @@ import java.util.function.Supplier
 
 /** Shared visual contract for the phone controller and rotated monitor menus. */
 class ControllerStyle(@JvmField val context: Context?) {
+    private class AppearanceBindings(val actions: MutableList<() -> Unit> = mutableListOf())
+
+    internal val appearance: ControllerAppearance
+        get() = ControllerAppearance.read(context)
+
+    internal fun <T : View> paint(view: T, render: T.() -> Unit) {
+        val bindings =
+            (view.getTag(R.id.appearance_bindings) as? AppearanceBindings)
+                ?: AppearanceBindings().also { view.setTag(R.id.appearance_bindings, it) }
+        bindings.actions.add { view.render() }
+        view.render()
+    }
+
+    internal fun refreshAppearance(root: View) {
+        val selected = appearance
+        if (root.getTag(R.id.appearance_applied) == selected) return
+        root.setTag(R.id.appearance_applied, selected)
+        repaint(root)
+    }
+
+    private fun repaint(view: View) {
+        (view.getTag(R.id.appearance_bindings) as? AppearanceBindings)?.actions?.forEach { it() }
+        if (view is ViewGroup) repeat(view.childCount) { repaint(view.getChildAt(it)) }
+    }
+
+    internal fun muted(view: TextView, shade: Int = 155) =
+        paint(view) { setTextColor(appearance.secondary(shade)) }
+
+    internal fun surfaceOn(
+        view: View,
+        shade: Int,
+        radius: Int,
+        border: Int,
+        clickable: Boolean = false,
+    ) =
+        paint(view) {
+            val fill = surface(shade, radius, border)
+            background = if (clickable) ripple(fill) else fill
+        }
+
+    internal fun styleSwitch(toggle: Switch) =
+        paint(toggle) {
+            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            thumbTintList =
+                android.content.res.ColorStateList(
+                    states,
+                    intArrayOf(appearance.accent, appearance.secondary(128)),
+                )
+            trackTintList =
+                android.content.res.ColorStateList(
+                    states,
+                    intArrayOf(appearance.border(95), appearance.border(45)),
+                )
+        }
 
     fun dp(value: Float): Int {
         return Math.round(value * context!!.getResources()!!.getDisplayMetrics()!!.density)
@@ -18,7 +72,7 @@ class ControllerStyle(@JvmField val context: Context?) {
         val view = TextView(context)
         view.setText(text)
         view.setTextSize(size.toFloat())
-        view.setTextColor(Color.WHITE)
+        paint(view) { setTextColor(appearance.foreground) }
         return view
     }
 
@@ -33,22 +87,22 @@ class ControllerStyle(@JvmField val context: Context?) {
                 12,
             )
         version.setTag("settings-app-version")
-        version.setTextColor(Color.rgb(163, 163, 163))
+        muted(version, 163)
         version.setPadding(dp(4f), dp(4f), dp(4f), dp(8f))
         parent.addView(version)
     }
 
     fun surface(shade: Int, radius: Int, border: Int): GradientDrawable {
         val drawable = GradientDrawable()
-        drawable.setColor(Color.rgb(shade, shade, shade))
+        drawable.setColor(appearance.fill(shade))
         drawable.setCornerRadius(dp(radius.toFloat()).toFloat())
-        if (border >= 0) drawable.setStroke(dp(1f), Color.rgb(border, border, border))
+        if (border >= 0) drawable.setStroke(dp(1f), appearance.border(border))
         return drawable
     }
 
     fun ripple(background: Drawable?): Drawable {
         return RippleDrawable(
-            android.content.res.ColorStateList.valueOf(Color.rgb(80, 80, 80)),
+            android.content.res.ColorStateList.valueOf(appearance.ripple),
             background,
             null,
         )
@@ -57,7 +111,10 @@ class ControllerStyle(@JvmField val context: Context?) {
     fun iconAction(icon: Int, name: String?, action: Runnable?): ImageButton {
         val button = ImageButton(context)
         button.setImageResource(icon)
-        button.setBackground(ripple(surface(8, 24, -1)))
+        surfaceOn(button, 8, 24, -1, clickable = true)
+        paint(button) {
+            imageTintList = android.content.res.ColorStateList.valueOf(appearance.foreground)
+        }
         button.setContentDescription(name)
         button.setTooltipText(name)
         button.setOnClickListener({ v -> action!!.run() })
@@ -69,19 +126,19 @@ class ControllerStyle(@JvmField val context: Context?) {
         val button = iconAction(icon, name, action)
         button.setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
         button.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
-        button.setImageTintList(
-            android.content.res.ColorStateList(
-                arrayOf<IntArray?>(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-                intArrayOf(Color.GRAY, Color.WHITE),
-            )
-        )
-        button.setBackground(
-            RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Color.rgb(80, 80, 80)),
-                android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
-                surface(255, 12, -1),
-            )
-        )
+        paint(button) {
+            imageTintList =
+                android.content.res.ColorStateList(
+                    arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+                    intArrayOf(appearance.secondary(128), appearance.foreground),
+                )
+            background =
+                RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(appearance.ripple),
+                    android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
+                    surface(255, 12, -1),
+                )
+        }
         return button
     }
 
@@ -101,7 +158,7 @@ class ControllerStyle(@JvmField val context: Context?) {
     ): Button {
         b.setText(text)
         b.setTextSize(12f)
-        b.setTextColor(Color.WHITE)
+        paint(b) { setTextColor(appearance.foreground) }
         b.setAllCaps(false)
         b.setGravity(Gravity.CENTER)
         b.setPadding(dp(2f), dp(6f), dp(2f), dp(6f))
@@ -109,7 +166,7 @@ class ControllerStyle(@JvmField val context: Context?) {
         b.setMinimumWidth(0)
         b.setMinHeight(0)
         b.setMinimumHeight(0)
-        b.setBackground(ripple(surface(20, 10, 45)))
+        surfaceOn(b, 20, 10, 45, clickable = true)
         val layout = LinearLayout.LayoutParams(0, dp(62f), 1f)
         layout.setMargins(dp(3f), dp(4f), dp(3f), dp(4f))
         row.addView(b, layout)
@@ -117,9 +174,9 @@ class ControllerStyle(@JvmField val context: Context?) {
         return b
     }
 
-    fun buttonIcon(b: Button, icon: Int, color: Int) {
+    fun buttonIcon(b: Button, icon: Int) {
         val drawable = context!!.getDrawable(icon)!!.mutate()
-        drawable.setTint(color)
+        paint(b) { drawable.setTint(appearance.foreground) }
         drawable.setBounds(0, 0, dp(20f), dp(20f))
         b.setCompoundDrawables(null, drawable, null, null)
         b.setCompoundDrawablePadding(dp(5f))
@@ -128,7 +185,7 @@ class ControllerStyle(@JvmField val context: Context?) {
     fun iconButton(row: LinearLayout?, icon: Int, name: String?, action: Runnable?): Button {
         val b = button(row!!, name, action)
         b.setTextSize(11f)
-        buttonIcon(b, icon, Color.WHITE)
+        buttonIcon(b, icon)
         b.setContentDescription(name)
         b.setTooltipText(name)
         return b
@@ -138,7 +195,7 @@ class ControllerStyle(@JvmField val context: Context?) {
     fun menuPanel(panel: LinearLayout) {
         panel.setOrientation(LinearLayout.VERTICAL)
         panel.setPadding(dp(18f), dp(12f), dp(18f), dp(18f))
-        panel.setBackground(surface(18, 22, 45))
+        surfaceOn(panel, 18, 22, 45)
         panel.setTag("settings-style-panel")
         panel.setForceDarkAllowed(false)
     }
@@ -169,12 +226,24 @@ class ControllerStyle(@JvmField val context: Context?) {
     }
 
     fun card(view: TextView) {
-        view.setTextColor(Color.WHITE)
+        paint(view) { setTextColor(appearance.foreground) }
         view.setTextSize(14f)
         view.setGravity(Gravity.CENTER_VERTICAL)
         view.setMinHeight(dp(62f))
         view.setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
-        view.setBackground(ripple(surface(18, 8, 40)))
+        surfaceOn(view, 18, 8, 40, clickable = true)
+    }
+
+    fun settingChevron(row: LinearLayout) {
+        val arrow = ImageView(row.context)
+        arrow.setImageResource(R.drawable.ic_chevron)
+        arrow.tag = "menu-action-chevron"
+        paint(arrow) {
+            imageTintList = android.content.res.ColorStateList.valueOf(appearance.secondary(128))
+        }
+        arrow.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        arrow.setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
+        row.addView(arrow, LinearLayout.LayoutParams(dp(32f), dp(40f)))
     }
 
     fun settingRow(parent: LinearLayout, icon: Int = 0): LinearLayout {
@@ -182,7 +251,7 @@ class ControllerStyle(@JvmField val context: Context?) {
         row.setGravity(Gravity.CENTER_VERTICAL)
         row.setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
         row.setMinimumHeight(dp(62f))
-        row.setBackground(ripple(surface(18, 8, 40)))
+        surfaceOn(row, 18, 8, 40, clickable = true)
         val layout = LinearLayout.LayoutParams(-1, -2)
         layout.setMargins(0, dp(3f), 0, dp(3f))
         parent.addView(row, layout)
@@ -194,7 +263,9 @@ class ControllerStyle(@JvmField val context: Context?) {
     fun settingIcon(row: LinearLayout, icon: Int) {
         val image = ImageView(context)
         image.setImageDrawable(context!!.getDrawable(icon)!!.mutate())
-        image.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
+        paint(image) {
+            imageTintList = android.content.res.ColorStateList.valueOf(appearance.foreground)
+        }
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
         image.setFocusable(false)
         image.setClickable(false)
@@ -243,13 +314,20 @@ class ControllerStyle(@JvmField val context: Context?) {
     fun instructionList(parent: LinearLayout, values: List<String>, numbered: Boolean = false) {
         values.forEachIndexed { index, value ->
             val text = readingLabel(null)
-            val content =
-                android.text.SpannableString(if (numbered) "${index + 1}. $value" else value)
-            val span =
-                if (numbered) android.text.style.LeadingMarginSpan.Standard(0, dp(20f))
-                else android.text.style.BulletSpan(dp(8f), Color.WHITE, dp(2f))
-            content.setSpan(span, 0, content.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            text.text = content
+            paint(text) {
+                val content =
+                    android.text.SpannableString(if (numbered) "${index + 1}. $value" else value)
+                val span =
+                    if (numbered) android.text.style.LeadingMarginSpan.Standard(0, dp(20f))
+                    else android.text.style.BulletSpan(dp(8f), appearance.foreground, dp(2f))
+                content.setSpan(
+                    span,
+                    0,
+                    content.length,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                setText(content)
+            }
             text.tag = if (numbered) "guide-step" else "guide-bullet"
             readingSpacing(text)
             parent.addView(text)
@@ -261,22 +339,23 @@ class ControllerStyle(@JvmField val context: Context?) {
         card(view!!)
         val label = view!!.getText()!!.toString()
         val split = label.indexOf('\n')
-        if (split >= 0) {
-            val styled = android.text.SpannableString(label)
-            styled.setSpan(
-                android.text.style.ForegroundColorSpan(Color.rgb(155, 155, 155)),
-                split + 1,
-                label.length,
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-            )
-            styled.setSpan(
-                android.text.style.AbsoluteSizeSpan(12, true),
-                split + 1,
-                label.length,
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-            )
-            view!!.setText(styled)
-        }
+        if (split >= 0)
+            paint(view) {
+                val styled = android.text.SpannableString(label)
+                styled.setSpan(
+                    android.text.style.ForegroundColorSpan(appearance.secondary()),
+                    split + 1,
+                    label.length,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                styled.setSpan(
+                    android.text.style.AbsoluteSizeSpan(12, true),
+                    split + 1,
+                    label.length,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                view!!.setText(styled)
+            }
         view!!.setMinHeight(dp(72f))
         if (icon!!.getConstantState() != null)
             icon = icon!!.getConstantState()!!.newDrawable(context!!.getResources()).mutate()
@@ -290,7 +369,7 @@ class ControllerStyle(@JvmField val context: Context?) {
         row.setTag(prefix!! + "-protected-notice")
         row.setGravity(Gravity.CENTER_VERTICAL)
         row.setPadding(dp(10f), dp(4f), dp(4f), dp(4f))
-        row.setBackground(surface(18, 12, 40))
+        surfaceOn(row, 18, 12, 40)
         val label = label("Protected screen", 14)
         label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE)
         row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
@@ -314,9 +393,10 @@ class ControllerStyle(@JvmField val context: Context?) {
             setGravity(Gravity.CENTER_VERTICAL)
             setPadding(0, dp(8f), 0, dp(8f))
             progress = ProgressBar(context)
-            progress!!.setIndeterminateTintList(
-                android.content.res.ColorStateList.valueOf(Color.WHITE)
-            )
+            paint(progress!!) {
+                indeterminateTintList =
+                    android.content.res.ColorStateList.valueOf(appearance.foreground)
+            }
             addView(progress, LinearLayout.LayoutParams(dp(18f), dp(18f)))
             message = label("Loading apps\u2026", 12)
             message!!.setPadding(dp(10f), 0, 0, 0)
@@ -352,11 +432,33 @@ class ControllerStyle(@JvmField val context: Context?) {
         card(editor!!)
         editor!!.setMinHeight(dp(50f))
         editor!!.setSingleLine()
-        editor!!.setHintTextColor(Color.rgb(155, 155, 155))
+        editorColors(editor)
         editor!!.setImeOptions(
             (android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH or
                 android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI)
         )
+    }
+
+    internal fun editorColors(editor: EditText) {
+        paint(editor) {
+            val ink = appearance.foreground
+            setTextColor(ink)
+            setHintTextColor(appearance.secondary())
+            textCursorDrawable = textCursorDrawable?.mutate()?.apply { setTint(ink) }
+            textSelectHandle?.mutate()?.let {
+                it.setTint(ink)
+                setTextSelectHandle(it)
+            }
+            textSelectHandleLeft?.mutate()?.let {
+                it.setTint(ink)
+                setTextSelectHandleLeft(it)
+            }
+            textSelectHandleRight?.mutate()?.let {
+                it.setTint(ink)
+                setTextSelectHandleRight(it)
+            }
+            setHighlightColor((ink and 0x00ffffff) or 0x55000000)
+        }
     }
 
     fun choice(parent: LinearLayout, label: String?, tag: String?, id: Int): RadioButton {
@@ -365,12 +467,13 @@ class ControllerStyle(@JvmField val context: Context?) {
         choice.setTag(tag)
         card(choice)
         choice.setText(label)
-        choice.setButtonTintList(
-            android.content.res.ColorStateList(
-                arrayOf<IntArray?>(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(Color.WHITE, Color.GRAY),
-            )
-        )
+        paint(choice) {
+            buttonTintList =
+                android.content.res.ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(appearance.accent, appearance.secondary(128)),
+                )
+        }
         val layout = LinearLayout.LayoutParams(-1, -2)
         layout.setMargins(0, dp(3f), 0, dp(3f))
         parent.addView(choice, layout)
@@ -402,7 +505,7 @@ class ControllerStyle(@JvmField val context: Context?) {
         init {
             style = ControllerStyle(context)
             setTag("controller-status-card")
-            setBackground(style!!.surface(18, 12, 40))
+            style!!.surfaceOn(this, 18, 12, 40)
             expansion = LinearLayout(context)
             expansion!!.setOrientation(LinearLayout.VERTICAL)
             expansion!!.setPadding(
@@ -413,7 +516,9 @@ class ControllerStyle(@JvmField val context: Context?) {
             )
             expansion!!.setTag(prefix!! + "-status-expand")
             expansion!!.setFocusable(true)
-            expansion!!.setBackground(style!!.ripple(ColorDrawable(Color.TRANSPARENT)))
+            style!!.paint(expansion!!) {
+                background = style!!.ripple(ColorDrawable(Color.TRANSPARENT))
+            }
             addView(expansion, FrameLayout.LayoutParams(-1, -2))
             monitor = style!!.label("Monitor · Checking…", 14)
             monitor!!.setTypeface(null, Typeface.BOLD)
@@ -425,20 +530,21 @@ class ControllerStyle(@JvmField val context: Context?) {
             detailsCue = style!!.label("Show details", 12)
             detailsCue!!.maxLines = 1
             detailsCue!!.ellipsize = android.text.TextUtils.TruncateAt.END
-            detailsCue!!.setTextColor(Color.rgb(155, 155, 155))
+            style!!.muted(detailsCue!!)
             detailsCue!!.setTag(prefix!! + "-status-cue")
             detailsCue!!.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
             summary.addView(detailsCue, LinearLayout.LayoutParams(-1, -2))
             monitorRow.addView(summary, LinearLayout.LayoutParams(0, -2, 1f))
             desktopAction = style!!.iconAction(R.drawable.ic_stop, "Stop desktop", desktop)
             desktopAction!!.setTag(prefix!! + "-stop")
-            desktopAction!!.setBackground(
-                RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(Color.rgb(80, 80, 80)),
-                    ColorDrawable(Color.TRANSPARENT),
-                    ColorDrawable(Color.WHITE),
-                )
-            )
+            style!!.paint(desktopAction!!) {
+                background =
+                    RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(style!!.appearance.ripple),
+                        ColorDrawable(Color.TRANSPARENT),
+                        ColorDrawable(Color.WHITE),
+                    )
+            }
             monitorRow.addView(
                 desktopAction,
                 LinearLayout.LayoutParams(style!!.dp(48f), style!!.dp(48f)),
@@ -467,12 +573,12 @@ class ControllerStyle(@JvmField val context: Context?) {
             expansion!!.addView(recovery, LinearLayout.LayoutParams(-1, style!!.dp(52f)))
             operation = style!!.label("Connecting controller…", 12)
             operation!!.tag = prefix!! + "-status-operation"
-            operation!!.setTextColor(Color.rgb(170, 170, 170))
+            style!!.muted(operation!!, 170)
             operation!!.setMaxLines(3)
             operation!!.setPadding(0, style!!.dp(5f), 0, style!!.dp(5f))
             details!!.addView(operation)
             appSettings = style!!.label("", 12)
-            appSettings!!.setTextColor(Color.rgb(170, 170, 170))
+            style!!.muted(appSettings!!, 170)
             appSettings!!.setTag("monitor-status")
             val appRow = LinearLayout(context)
             appRow.setGravity(Gravity.TOP)
@@ -541,9 +647,6 @@ class ControllerStyle(@JvmField val context: Context?) {
             )
             desktopAction!!.setContentDescription(action)
             desktopAction!!.setTooltipText(action)
-            desktopAction!!.setImageTintList(
-                android.content.res.ColorStateList.valueOf(Color.WHITE)
-            )
             desktopAction!!.setImageAlpha(if (s == null || s.debuggingOffPending()) 100 else 255)
             if (s == null) {
                 monitor!!.setText("Monitor · Checking…")

@@ -183,5 +183,39 @@
         ]
       }
     ]
+  },
+  "split_sizing_follow_up": {
+    "scope": "Author-inspected synthetic physical Xiaomi 14 Android 16 HDMI frames. 1920 × 1200, 50/50 left/right. Private local reference.",
+    "archive_descriptor": "../../testresults/0.21.0-split-sizing/archive.json",
+    "archive_sha256": "32ccd63e16162d55084d7aa8ebbe369ab558dcff2d110f00e0eed4c072c17fc9",
+    "runs": [
+      {
+        "suite": "manual-split-sizing",
+        "run_id": "android16-manual",
+        "product_apk_sha256": "95d1649540b563236d1aa081da28cbac9184b0e975b0cf6b2e95017ea0419397",
+        "captures": [
+          {
+            "path": "android16-manual/portrait-full-pane.png",
+            "capture_utc": "2026-12-09T16:30:34.762406+00:00",
+            "sha256": "8bab09254f9a16ccf0d28d2f3b21ce8fe32ddd5bffaeefae082a4854b479d401"
+          },
+          {
+            "path": "android16-manual/portrait-edge-touch.png",
+            "capture_utc": "2026-12-09T16:30:35.439199+00:00",
+            "sha256": "826e3901a59ba8dea168244c0a4e0bc1d31591f58d92aede14e91dccc474ea3f"
+          },
+          {
+            "path": "android16-manual/portrait-flipped-full-pane.png",
+            "capture_utc": "2026-12-09T16:31:16.276381+00:00",
+            "sha256": "68717f2b480f6299f0dd6ad0d425cf058c166e71dbc614e7b542cff2613492f0"
+          },
+          {
+            "path": "android16-manual/opposite-landscape-fit.png",
+            "capture_utc": "2026-12-09T16:31:13.495544+00:00",
+            "sha256": "86bcb82ae0feaea672081d21b1f87261e218f9aca594bd3674fcd68b0d085e22"
+          }
+        ]
+      }
+    ]
   }
 }

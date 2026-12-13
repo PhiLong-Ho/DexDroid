@@ -2,7 +2,6 @@ package dev.dexdroid
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -24,9 +23,11 @@ constructor(context: Context, private val style: ControllerStyle = ControllerSty
         isClickable = false
         isFocusable = false
         setPadding(style.dp(12f), style.dp(10f), style.dp(12f), style.dp(10f))
-        background = style.surface(8, 8, 45)
+        style.surfaceOn(this, 8, 8, 45)
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        spinner.indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
+        style.paint(spinner) {
+            indeterminateTintList = ColorStateList.valueOf(style.appearance.foreground)
+        }
         spinner.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(
             spinner,

@@ -22,15 +22,17 @@ internal data class AppPreferences(
             )
         }
 
-        fun save(prefs: SharedPreferences, pkg: String, profile: AppPreferences) {
-            val edit =
-                prefs
-                    .edit()
-                    .putBoolean("swipeScroll.$pkg", profile.swipe)
-                    .putFloat("scrollSpeed.$pkg", profile.speed)
-            profile.orientation?.let {
-                edit.putInt("appOrientation.$pkg", it.code).remove("app.$pkg")
-            }
+        fun save(
+            prefs: SharedPreferences,
+            pkg: String,
+            orientation: AppOrientation?,
+            swipe: Boolean?,
+            speed: Float?,
+        ) {
+            val edit = prefs.edit()
+            swipe?.let { edit.putBoolean("swipeScroll.$pkg", it) }
+            speed?.let { edit.putFloat("scrollSpeed.$pkg", it) }
+            orientation?.let { edit.putInt("appOrientation.$pkg", it.code).remove("app.$pkg") }
             edit.apply()
         }
 

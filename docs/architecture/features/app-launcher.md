@@ -15,6 +15,13 @@ ordinary picker behavior and shell placement verification remain shared.
 Source entry points: [AppCatalog.kt](../../../app/src/main/kotlin/dev/dexdroid/AppCatalog.kt); [LauncherControls.kt](../../../app/src/main/kotlin/dev/dexdroid/LauncherControls.kt); [SessionService.kt](../../../app/src/main/kotlin/dev/dexdroid/SessionService.kt); [LaunchScope.kt](../../../app/src/main/kotlin/dev/dexdroid/LaunchScope.kt); [DeskService.kt](../../../app/src/main/kotlin/dev/dexdroid/DeskService.kt); [ForegroundLaunch.kt](../../../app/src/main/kotlin/dev/dexdroid/ForegroundLaunch.kt); [DesktopTasks.kt](../../../app/src/main/kotlin/dev/dexdroid/DesktopTasks.kt). Read current symbols and requirement checks
 before changing behavior; this page is a high-level map, not an exhaustive call graph.
 
+[MainActivity](../../../app/src/main/kotlin/dev/dexdroid/MainActivity.kt) owns
+the phone picker window. [MonitorShell](../../../app/src/main/kotlin/dev/dexdroid/MonitorShell.kt)
+owns the monitor picker page. Both keep the old source attached while Android
+delivers long-click feedback. The input callback posts a guarded navigation on
+the same UI thread. Split launcher rows also verify the captured selection and
+logical destination before showing the chooser.
+
 ## Component overview
 
 ```mermaid
@@ -67,6 +74,16 @@ sequenceDiagram
     opt Layout target or empty pane already names the destination
         UI->>S: Capture the exact logical pane and session
         UI->>UI: Show one row action per app and retain the token through one-time choice and Up
+    end
+    opt Hold to choose a one-time orientation
+        UI->>UI: Capture current launcher row and destination, then post navigation
+        UI-->>N: Return from native input callback with source still attached
+        N->>N: Finish native long-press feedback
+        alt Original row, picker and destination still current
+            UI->>UI: Open the orientation chooser on the next UI turn
+        else Dismissed, replaced or invalidated
+            UI->>UI: Discard pending navigation
+        end
     end
     UI->>S: Launch using captured picker generation and pane
     alt Current token and valid destination

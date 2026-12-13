@@ -227,3 +227,68 @@ binds the latest inspected phone Layout and bound picker, monitor rotations,
 Rotate, Scrolling and status captures to the private archive. Android 11 OEMs
 beyond the Black Shark and every font-size and density combination remain
 unverified for the revised menus.
+
+## Follow-up proposal for menus and Split scrolling
+
+UI reviewer `/root/menu_simplification_ui` inspected the shared menu source and
+archived synthetic phone and monitor captures. The Single **This launch only**
+picker uses chevrons for final choices. The Split picker and saved-orientation
+editor use radio rows. The named app profile groups two scrolling controls in
+one long list without separate labels. Workspace shows repeated explanations
+around the current and saved snapshots.
+
+Architecture reviewer `/root/split_pointer_focus_arch` approved the approach of
+resolving a phone touchpad scroll to the pane under the pointer when the gesture
+starts. Full hover-to-focus would change fresh key and Back routing and which
+app a selected-app editor controls. Android 11 may focus the native task during
+input-window readiness. Physical keyboard and IME behavior needs device evidence.
+
+| Interaction | Proposed behavior | Acceptance to verify if approved |
+| --- | --- | --- |
+| One-time rotation and saved defaults | Use shared checked radio styling for the four Single angles on phone and monitor. Show the launch-only scope once. Using the preselected ordinary launch angle still starts the app. | Check successful activation, stale target, Up preserving the search, and an unchanged saved preference. |
+| Named app editor and quick scrolling | Give the named editor short Launch orientation and Phone scrolling summary rows. Label Mode and Speed separately inside Scrolling. Keep a single named draft and explicit Save. The active-app scrolling shortcut explains that changes save immediately. | Verify offline app editing, draft preservation on Up, a named reset, and active app changes invalidating only their live editor. |
+| Workspace and settings actions | Keep concise Current and Saved summaries and one replacement warning next to Restore. Keep Save or Update and Restore prominent with operation status nearby. Keep optional actions below. | Compare saved, empty, and restoring states on both screens and retain the existing availability, Back, and recovery behavior. Changing empty-state visibility is a separate design decision. |
+| Phone pad scrolling and keyboard selection | Route a fresh two-finger gesture to the occupied fitted app under the cursor. Capture that app's mode and speed through the gesture. Preserve click-to-select and the native mouse wheel path. Menus receive input before apps. | With A selected, scroll B once in each mode, keep DexDroid Back and typing on A, and verify legacy native focus separately. Check empty panes, Fit, divider, held contacts, app departure and Stop. |
+
+The user approved the menu and scrolling follow-up and added the report that
+Portrait leaves bars in a 50/50 pane that Follow pane fills. Architecture reviewer
+`/root/portrait_pane_geometry_arch` approved applying the shape rule in
+`PaneGeometry.fit`, retaining the same native producer, shared transform and
+rollback path. Square or opposite-shaped slots continue to fit the configured
+aspect. Profiles and workspace snapshots keep their existing stored values.
+
+The named profile applies only edited fields on Save so changes from another
+surface can survive. Phone Swipe and Wheel capture the fitted pane and its app
+preferences at recognition. A layout or app-owner change revokes the
+held route. Swipe reuses the phone contact cancellation path and keeps the
+existing selected pane. Workspace keeps disabled action availability and places
+brief operation feedback and the replacement notice alongside the main actions.
+
+The [follow-up verification](../../testresults/0.21.0-split-sizing/summary.md)
+records the actual Android 16 pane dimensions, native edge touch, menu checks,
+Android 11 emulator scopes and retained failures. The
+[visual reference index](../ui-references/split-workflow.json) identifies the
+inspected synthetic physical monitor captures.
+
+## Android 16 launcher hold crash
+
+Three Xiaomi 14 crash entries end in Android's `ViewRootImpl.performHapticFeedback`
+after a native long click. The phone opens the one-time orientation chooser by
+dismissing the source dialog inside the long-click callback. The active app's
+Rotate menu uses a separate geometry transaction.
+
+Architecture preflight `/root/launcher_hold_arch` approved deferring the picker
+transition until the native event returns, then validating the captured picker,
+row and pane. The same lifecycle applies to Single launcher holds on both
+surfaces. The visible controls, feedback settings and orientation geometry keep
+their existing contract, so this recovery requires no UI design decision.
+
+| Interaction | Expected behavior | Acceptance |
+| --- | --- | --- |
+| Native hold and picker replacement | Source stays attached through native feedback. Chooser opens for the app and pane held. | Check ordering and apply a one-time orientation. |
+| Hold and picker dismissal or destination invalidation | A pending chooser with a retired owner stays closed. | Dismiss during the dispatch turn and verify no chooser or highlight returns. |
+| Active app rotation and other pane | Only the named pane changes. | Exercise live Rotate and verify the neighboring app and display persist. |
+
+[Crash and rotation verification](../../testresults/0.21.0-rotation-hold/summary.md)
+records the native Xiaomi holds, both live pane rotations and the emulator
+regressions with their private evidence.

@@ -8,7 +8,6 @@ import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
-import android.widget.RadioGroup
 import java.util.Locale
 
 internal class AppProfilePicker(
@@ -94,94 +93,130 @@ internal class AppProfilePicker(
     }
 }
 
-internal fun appProfileEditor(
-    session: SessionService,
-    style: ControllerStyle,
-    parent: LinearLayout,
-    footer: LinearLayout,
+internal class AppProfileEditor(
+    private val session: SessionService,
     app: AppCatalog.Entry,
-    surface: String,
-    back: () -> Unit,
+    private val surface: String,
 ) {
-    val pkg = app.component?.packageName ?: return
-    var draft = session.appProfile(pkg)
-    parent.addView(style.label(pkg, 12))
-    val orientationBlock =
-        LinearLayout(parent.context).apply { orientation = LinearLayout.VERTICAL }
-    parent.addView(orientationBlock)
-    fun drawOrientations() {
-        orientationBlock.removeAllViews()
-        orientationBlock.addView(style.label("Launch orientation", 16))
-        if (draft.orientation == null && draft.legacyRotation != null)
-            orientationBlock.addView(
-                style.label(
-                    "Using the previous Single orientation until you choose a launch orientation.",
+    private val pkg = requireNotNull(app.component).packageName
+    val name = app.name
+    private var orientation: AppOrientation? = null
+    private var swipe: Boolean? = null
+    private var speed: Float? = null
+
+    private fun draft(): AppPreferences {
+        val saved = session.appProfile(pkg)
+        return saved.copy(
+            orientation = orientation ?: saved.orientation,
+            swipe = swipe ?: saved.swipe,
+            speed = speed ?: saved.speed,
+        )
+    }
+
+    fun summary(
+        style: ControllerStyle,
+        parent: LinearLayout,
+        footer: LinearLayout,
+        openOrientation: () -> Unit,
+        openScrolling: () -> Unit,
+        back: () -> Unit,
+    ) {
+        val profile = draft()
+        fun row(title: String, detail: String, icon: Int, key: String, open: () -> Unit) {
+            val line = style.settingRow(parent, icon)
+            line.tag = "$surface-profile-$key"
+            val labels =
+                LinearLayout(parent.context).apply { this.orientation = LinearLayout.VERTICAL }
+            labels.addView(style.label(title, 14))
+            labels.addView(style.readingLabel(detail, 12))
+            line.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            style.settingChevron(line)
+            line.setOnClickListener { open() }
+        }
+        row(
+            "Launch orientation",
+            profile.orientation?.label
+                ?: profile.legacyRotation?.let { "Previous Single angle · ${it * 90}°" }
+                ?: "Follow layout",
+            R.drawable.ic_rotation,
+            "orientation-open",
+            openOrientation,
+        )
+        row(
+            "Phone scrolling",
+            ScrollOptions.summary(profile),
+            R.drawable.ic_scroll,
+            "scroll-open",
+            openScrolling,
+        )
+        val actions = LinearLayout(parent.context)
+        footer.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        style
+            .button(
+                actions,
+                "Save app settings",
+                {
+                    session.saveAppProfile(pkg, orientation, swipe, speed)
+                    back()
+                },
+            )
+            .tag = "$surface-profile-save"
+        style
+            .button(
+                actions,
+                "Reset saved",
+                {
+                    session.resetAppProfile(pkg)
+                    back()
+                },
+            )
+            .tag = "$surface-profile-reset"
+    }
+
+    fun orientations(style: ControllerStyle, parent: LinearLayout, back: () -> Unit) {
+        val profile = draft()
+        parent.addView(style.readingLabel(name, 12))
+        if (profile.orientation == null && profile.legacyRotation != null) {
+            parent.addView(
+                style.readingLabel(
+                    "Using the saved Single angle until you choose a launch orientation.",
                     12,
                 )
             )
+        }
         orientationChoices(
-            orientationBlock,
+            parent,
             style,
             "$surface-profile-orientation",
             "Follow layout",
-            draft.orientation ?: AppOrientation.FOLLOW.takeIf { draft.legacyRotation == null },
-        ) {
-            draft = draft.copy(orientation = it)
+            profile.orientation ?: AppOrientation.FOLLOW.takeIf { profile.legacyRotation == null },
+        ) { selected ->
+            orientation = selected
+            back()
+        }
+        if (session.currentAppOrientation(pkg) != null) {
+            style
+                .button(
+                    parent,
+                    "Use current orientation",
+                    {
+                        val live = session.currentAppOrientation(pkg)
+                        if (live == null)
+                            session.report("This app is no longer running on the monitor")
+                        else {
+                            orientation = live
+                            back()
+                        }
+                    },
+                )
+                .tag = "$surface-profile-use-current"
         }
     }
-    drawOrientations()
-    if (session.currentAppOrientation(pkg) != null) {
-        style
-            .button(
-                parent,
-                "Use current orientation",
-                {
-                    val orientation = session.currentAppOrientation(pkg)
-                    if (orientation == null)
-                        session.report("This app is no longer running on the monitor")
-                    else {
-                        draft = draft.copy(orientation = orientation)
-                        drawOrientations()
-                    }
-                },
-            )
-            .tag = "$surface-profile-use-current"
+
+    fun scrolling(style: ControllerStyle, parent: LinearLayout) {
+        parent.addView(style.readingLabel(name, 12))
+        parent.addView(style.readingLabel("Applies after saving app settings", 12))
+        ScrollOptions(style, parent, "$surface-profile-scroll", { swipe = it }, { speed = it })
+            .show(draft())
     }
-    val modes = RadioGroup(parent.context)
-    style.choice(modes, "Swipe", "$surface-profile-scroll-swipe", 101)
-    style.choice(modes, "Wheel", "$surface-profile-scroll-wheel", 102)
-    modes.check(if (draft.swipe) 101 else 102)
-    modes.setOnCheckedChangeListener { _, id -> draft = draft.copy(swipe = id == 101) }
-    parent.addView(style.label("Scrolling", 16))
-    parent.addView(modes)
-    val speeds = RadioGroup(parent.context)
-    val values = listOf(.2f, .5f, 1f)
-    listOf("Slow", "Normal", "Fast").forEachIndexed { index, label ->
-        style.choice(speeds, label, "$surface-profile-speed-$index", 201 + index)
-    }
-    speeds.check(if (draft.speed < .35f) 201 else if (draft.speed < .75f) 202 else 203)
-    speeds.setOnCheckedChangeListener { _, id -> draft = draft.copy(speed = values[id - 201]) }
-    parent.addView(speeds)
-    val actions = LinearLayout(parent.context)
-    footer.addView(actions, LinearLayout.LayoutParams(-1, -2))
-    style
-        .button(
-            actions,
-            "Save app settings",
-            {
-                session.saveAppProfile(pkg, draft)
-                back()
-            },
-        )
-        .tag = "$surface-profile-save"
-    style
-        .button(
-            actions,
-            "Reset saved",
-            {
-                session.resetAppProfile(pkg)
-                back()
-            },
-        )
-        .tag = "$surface-profile-reset"
 }

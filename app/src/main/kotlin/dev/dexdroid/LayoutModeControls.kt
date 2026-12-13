@@ -1,6 +1,5 @@
 package dev.dexdroid
 
-import android.graphics.Color
 import android.widget.LinearLayout
 
 /** Shared renderer for the immediate workspace modes. Does not own app selection. */
@@ -21,18 +20,22 @@ internal class LayoutModeControls(
             style.button(row, name, { onMode(index) }).apply {
                 this.tag = "$tag-mode-$index"
                 layoutParams.height = style.dp(48f)
+                style.paint(this) { paintMode(this, isSelected) }
             }
         }
+
+    private fun paintMode(button: android.widget.Button, selected: Boolean) {
+        val palette = style.appearance
+        button.setTextColor(if (selected) palette.onSelection else palette.foreground)
+        button.background = style.ripple(style.surface(if (selected) 240 else 20, 10, 45))
+    }
 
     fun refresh(enabled: Boolean) {
         val mode = session.layoutMode()
         val available = enabled && session.layoutModeAvailable()
         for ((index, button) in buttons.withIndex()) {
             val checked = mode == index
-            if (button.isSelected != checked) {
-                button.setTextColor(if (checked) Color.BLACK else Color.WHITE)
-                button.background = style.ripple(style.surface(if (checked) 240 else 20, 10, 45))
-            }
+            if (button.isSelected != checked) paintMode(button, checked)
             button.isSelected = checked
             button.contentDescription = if (checked) "${button.text}, selected" else button.text
             button.isEnabled = available

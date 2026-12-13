@@ -23,6 +23,7 @@ open class MainActivity : Activity() {
     private var settingsSearch: SettingsSearchPanel? = null
     private var phoneScreenButton: PhoneScreenButton? = null
     private var phoneScreenGuard: Dialog? = null
+    private var touchpadGuide: Dialog? = null
     private var controllerResumed = false
 
     private var menuCleanup: Runnable? = null
@@ -71,7 +72,7 @@ open class MainActivity : Activity() {
         val root = LinearLayout(this)
         root.setOrientation(LinearLayout.VERTICAL)
         root.setPadding(dp(14f), dp(6f), dp(14f), dp(12f))
-        root.setBackgroundColor(Color.rgb(8, 8, 8))
+        style!!.paint(root) { setBackgroundColor(style!!.appearance.fill(8)) }
         val header = row(root)
         header.setGravity(Gravity.CENTER_VERTICAL)
         val title = label("DexDroid", 23)
@@ -121,8 +122,12 @@ open class MainActivity : Activity() {
                 { rootMenu(Runnable({ this.layoutSettings() })) },
             )
             .setTag("phone-layout")
-        iconButton(top, R.drawable.ic_audio, "Audio", { rootMenu(Runnable { audioOutput() }) })
-            .setTag("phone-audio")
+        iconButton(top, R.drawable.ic_levels, "Levels", { rootMenu(Runnable { audioOutput() }) })
+            .apply {
+                tag = "phone-audio"
+                contentDescription = "Levels, Display & Audio"
+                tooltipText = "Display & Audio"
+            }
         val input = FrameLayout(this)
         val inputLayout = LinearLayout.LayoutParams(-1, 0, 1f)
         inputLayout.topMargin = dp(12f)
@@ -138,7 +143,7 @@ open class MainActivity : Activity() {
         padHeading.setGravity(Gravity.CENTER_VERTICAL)
         val padTitle = label("Touchpad", 11)
         padTitle.setTag("touchpad-title")
-        padTitle.setTextColor(Color.rgb(125, 125, 125))
+        style!!.muted(padTitle, 125)
         padTitle.setGravity(Gravity.CENTER)
         padHeading.addView(padTitle, LinearLayout.LayoutParams(-2, -1))
         val scroll =
@@ -203,8 +208,13 @@ open class MainActivity : Activity() {
         screen.setTag("phone-controller-scroll")
         screen.setFillViewport(true)
         screen.addView(root, FrameLayout.LayoutParams(-1, -2))
+        style!!.paint(screen) {
+            setBackgroundColor(style!!.appearance.fill(8))
+            updateBarAppearance(window)
+        }
         ScreenInsets.apply(getWindow()!!, screen)
         setContentView(screen)
+        screen.post { updateBarAppearance(window) }
         bindService(Intent(this, SessionService::class.java), connection, Context.BIND_AUTO_CREATE)
         if (
             (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -258,10 +268,6 @@ open class MainActivity : Activity() {
         return style!!.button(row!!, text, action)
     }
 
-    private fun buttonIcon(b: Button?, icon: Int, color: Int) {
-        style!!.buttonIcon(b!!, icon, color)
-    }
-
     private fun iconButton(
         row: LinearLayout?,
         icon: Int,
@@ -272,6 +278,10 @@ open class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        val theme = style!!
+        theme.refreshAppearance(findViewById(android.R.id.content))
+        settingsDialog?.window?.decorView?.let(theme::refreshAppearance)
+        touchpadGuide?.window?.decorView?.let(theme::refreshAppearance)
         phoneScreenButton?.refresh()
         if (session?.phoneScreenStatus()?.possibleOff != true) dismissPhoneScreenGuard()
         statusCard!!.refresh()
@@ -281,6 +291,19 @@ open class MainActivity : Activity() {
         }
         refreshMenu()
         pad!!.invalidate()
+    }
+
+    @Suppress("DEPRECATION") // Android 11–14 still use these colors behind the bar icons.
+    private fun updateBarAppearance(target: Window) {
+        val decor = target.peekDecorView() ?: return
+        val palette = style!!.appearance
+        target.statusBarColor = palette.fill(8)
+        target.navigationBarColor = palette.fill(8)
+        val mask =
+            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        val icons = if (palette == ControllerAppearance.LIGHT) mask else 0
+        decor.windowInsetsController?.setSystemBarsAppearance(icons, mask)
     }
 
     protected override fun onNewIntent(intent: Intent?) {
@@ -347,7 +370,11 @@ open class MainActivity : Activity() {
             }
         guard.requestWindowFeature(Window.FEATURE_NO_TITLE)
         guard.setCancelable(false)
-        val message = label("Phone screen off\nRestore using monitor Controls", 18)
+        val message =
+            TextView(this).apply {
+                setText(R.string.phone_screen_guard)
+                textSize = 18f
+            }
         message.gravity = Gravity.CENTER
         message.setBackgroundColor(Color.BLACK)
         message.setTextColor(Color.WHITE)
@@ -442,6 +469,8 @@ open class MainActivity : Activity() {
     private fun touchpadHelp() {
         if (pad != null) pad!!.cancel()
         val dialog = AlertDialog.Builder(this).create()
+        touchpadGuide = dialog
+        dialog.setOnDismissListener { if (touchpadGuide === dialog) touchpadGuide = null }
         val panel = LinearLayout(this)
         style!!.menuPanel(panel)
         panel.tag = "touchpad-guide"
@@ -465,7 +494,7 @@ open class MainActivity : Activity() {
             body,
             listOf(
                 "Scroll: mode and speed for the active app.",
-                "Pointer: hides after 5 seconds idle. Move or tap to show it; your input still works.",
+                "Pointer hides after 5 seconds. Move or tap to show it. Your first tap still works.",
                 "Gesture not responding? Settings → Diagnostic log.",
             ),
         )
@@ -629,6 +658,11 @@ open class MainActivity : Activity() {
         )
         dialog.show()
         window!!.setLayout(-1, -1)
+        style!!.paint(root) {
+            // The dialog dims the exposed system-bar area on edge-to-edge displays.
+            window.setDimAmount(if (style!!.appearance == ControllerAppearance.LIGHT) .2f else .65f)
+            updateBarAppearance(window)
+        }
         ScreenInsets.apply(window!!, root)
         return content
     }
@@ -694,33 +728,33 @@ open class MainActivity : Activity() {
         val current = session!!
         val pkg = current.activePackage.orEmpty()
         if (pkg.isEmpty()) {
+            body.addView(style!!.readingLabel("Choose an installed app to edit its settings.", 12))
             refreshMenu()
             return
         }
-        body.addView(label(activeAppName(), 14))
+        style!!.readingHeading(body, "Active on monitor · ${activeAppName()}")
         settingAction(
             body,
-            "Scrolling",
-            {
-                if (session!!.swipeScrolling()) "Swipe \u00b7 " + speedName()
-                else "Wheel \u00b7 " + speedName()
-            },
+            "Phone scrolling",
+            { ScrollOptions.summary(current.appProfile(pkg)) },
             Runnable { if (current.activePackage == pkg) scrollConfiguration() },
             icon = R.drawable.ic_scroll,
         )
         settingAction(
             body,
-            "Save app settings",
+            "Save current app setup",
             { "Save rotation and current app preferences" },
             Runnable { if (current.activePackage == pkg) current.saveAppSettings() },
             icon = R.drawable.ic_save,
+            opensPage = false,
         )
         settingAction(
             body,
-            "Reset app settings",
-            { "Restore defaults for " + pkg },
+            "Reset current app settings",
+            { "Restore the app’s defaults" },
             Runnable { if (current.activePackage == pkg) current.resetAppSettings() },
             icon = R.drawable.ic_reset,
+            opensPage = false,
         )
         refreshMenu()
     }
@@ -739,16 +773,32 @@ open class MainActivity : Activity() {
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
         )
         val picker =
-            AppProfilePicker(catalog, style!!, body, EditText(this), "phone") { appProfile(it) }
+            AppProfilePicker(catalog, style!!, body, EditText(this), "phone") {
+                appProfile(AppProfileEditor(current, it, "phone"))
+            }
         menuCleanup = Runnable(picker::close)
         body.requestFocus()
     }
 
-    private fun appProfile(app: AppCatalog.Entry) {
-        val current = session ?: return
-        val body = beginMenu(app.name, "app-profile", true, { appProfile(app) })
+    private fun appProfile(editor: AppProfileEditor) {
+        val body = beginMenu(editor.name, "app-profile", true, { appProfile(editor) })
         val panel = body.parent.parent as LinearLayout
-        appProfileEditor(current, style!!, body, panel, app, "phone", ::menuBack)
+        editor.summary(
+            style!!,
+            body,
+            panel,
+            { appProfileChoice(editor, true) },
+            { appProfileChoice(editor, false) },
+            ::menuBack,
+        )
+    }
+
+    private fun appProfileChoice(editor: AppProfileEditor, orientation: Boolean) {
+        val title = if (orientation) "Launch orientation" else "Phone scrolling"
+        val page = if (orientation) "app-profile-orientation" else "app-profile-scroll"
+        val body = beginMenu(title, page, true, { appProfileChoice(editor, orientation) })
+        if (orientation) editor.orientations(style!!, body, ::menuBack)
+        else editor.scrolling(style!!, body)
     }
 
     open fun controllerMenu(): Dialog? {
@@ -766,7 +816,7 @@ open class MainActivity : Activity() {
     private fun audioOutput() {
         val current = session ?: return
         pad!!.cancel()
-        val content = beginMenu("Audio output", "audio", true, Runnable { audioOutput() })
+        val content = beginMenu("Display & Audio", "audio", true, Runnable { audioOutput() })
         val menuOwner = settingsDialog
         val panel =
             AudioPanel(current, style!!, content, "phone") {
@@ -832,11 +882,6 @@ open class MainActivity : Activity() {
         }
     }
 
-    private fun speedName(): String {
-        val speed = session!!.scrollSpeed()
-        return if (speed < .35f) "Slow" else if (speed < .75f) "Normal" else "Fast"
-    }
-
     private fun scrollConfiguration(
         target: SessionService.ScrollEditorTarget? = session?.scrollEditorTarget()
     ) {
@@ -866,7 +911,7 @@ open class MainActivity : Activity() {
 
     private fun section(root: LinearLayout, name: String?) {
         val t = label(name, 10)
-        t.setTextColor(Color.rgb(145, 145, 145))
+        style!!.muted(t, 145)
         t.setLetterSpacing(.14f)
         t.setPadding(dp(4f), dp(14f), 0, dp(6f))
         root.addView(t)
@@ -882,7 +927,7 @@ open class MainActivity : Activity() {
         line.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
         text.addView(label(title, 14))
         val value = label("", 12)
-        value.setTextColor(Color.rgb(155, 155, 155))
+        style!!.muted(value)
         value.setPadding(0, dp(4f), 0, 0)
         text.addView(value)
         return value
@@ -895,18 +940,13 @@ open class MainActivity : Activity() {
         action: Runnable?,
         icon: Int = 0,
         tag: String? = null,
+        opensPage: Boolean = true,
     ) {
         val line = menuRow(root)
         line.tag = tag
         if (icon != 0) style!!.settingIcon(line, icon)
         val value = menuText(line, title)
-        val arrow = ImageView(this)
-        arrow.setImageResource(R.drawable.ic_chevron)
-        arrow.tag = "menu-action-chevron"
-        arrow.setImageTintList(android.content.res.ColorStateList.valueOf(Color.GRAY))
-        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
-        arrow.setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
-        line.addView(arrow, LinearLayout.LayoutParams(dp(32f), dp(40f)))
+        if (opensPage) style!!.settingChevron(line)
         menuUpdaters.add({ value.setText(current!!.get()) })
         line.setOnClickListener({ v -> action!!.run() })
     }
@@ -924,18 +964,7 @@ open class MainActivity : Activity() {
         val value = menuText(line, title)
         val toggle = Switch(this)
         toggle.setContentDescription(title)
-        toggle.setThumbTintList(
-            android.content.res.ColorStateList(
-                arrayOf<IntArray?>(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(Color.WHITE, Color.GRAY),
-            )
-        )
-        toggle.setTrackTintList(
-            android.content.res.ColorStateList(
-                arrayOf<IntArray?>(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(Color.rgb(95, 95, 95), Color.rgb(45, 45, 45)),
-            )
-        )
+        style!!.styleSwitch(toggle)
         line.addView(toggle, LinearLayout.LayoutParams(dp(52f), dp(42f)))
         menuUpdaters.add({
             value.setText(current!!.get())
@@ -1015,10 +1044,10 @@ open class MainActivity : Activity() {
         settingsSearch = search
         settingAction(
             list,
-            "Audio output",
+            "Display & Audio",
             { session!!.audioState().route },
             Runnable { audioOutput() },
-            icon = R.drawable.ic_audio,
+            icon = R.drawable.ic_levels,
         )
         search.bind("audio", list.getChildAt(list.childCount - 1))
         settingAction(
@@ -1185,6 +1214,14 @@ open class MainActivity : Activity() {
         search.section(list.getChildAt(list.childCount - 1))
         settingAction(
             list,
+            "Appearance",
+            { session!!.appearanceSummary() },
+            { appearanceSettings() },
+            icon = R.drawable.ic_appearance,
+        )
+        search.bind("appearance", list.getChildAt(list.childCount - 1))
+        settingAction(
+            list,
             "Device capabilities",
             { "Current readiness and observed results" },
             { deviceCapabilities() },
@@ -1249,6 +1286,13 @@ open class MainActivity : Activity() {
         search.bind("reset", list.getChildAt(list.childCount - 1))
         search.restore("")
         refreshMenu()
+    }
+
+    private fun appearanceSettings() {
+        val current = session ?: return
+        val body = beginMenu("Appearance", "appearance", true, { appearanceSettings() })
+        val refresh = addAppearanceChoices(current, style!!, body, "phone")
+        menuUpdaters.add(Runnable { refresh() })
     }
 
     private fun debuggingOff() {
@@ -1400,17 +1444,15 @@ open class MainActivity : Activity() {
             refreshMenu()
             return
         }
-        for (i in 0..3) {
-            val rotation = i
-            settingAction(
-                body,
-                orientations!![i],
-                { "This launch only" },
-                {
-                    if (session!!.launchSelection(choice, app.component, rotation))
-                        settingsDialog!!.dismiss()
-                },
-            )
+        monitorAngleChoices(
+            body,
+            style!!,
+            orientations!!,
+            "phone-once",
+            session!!.singleLaunchAngle(app.component!!.packageName),
+            launchOnTap = true,
+        ) { angle ->
+            if (session!!.launchSelection(choice, app.component, angle)) settingsDialog!!.dismiss()
         }
         refreshMenu()
     }
@@ -1475,7 +1517,7 @@ open class MainActivity : Activity() {
         search.setHint("Search installed apps")
         root.addView(search, LinearLayout.LayoutParams(-1, -2))
         val hint = label(launcher.hint(), 12)
-        hint.setTextColor(Color.LTGRAY)
+        style!!.muted(hint, 204)
         hint.setTag("phone-app-target")
         hint.setPadding(0, dp(10f), 0, dp(10f))
         root.addView(hint)
@@ -1530,8 +1572,19 @@ open class MainActivity : Activity() {
         })
         list.setOnItemLongClickListener({ parent, view, p, id ->
             if (launcher.bound || session!!.splitEnabled()) return@setOnItemLongClickListener true
-            if (launcher.current()) appOrientation(filtered.get(p)!!, pane)
-            else session!!.report("App destination changed. Choose its pane again.")
+            val app = filtered.getOrNull(p) ?: return@setOnItemLongClickListener true
+            if (launcher.current() && view.isAttachedToWindow) {
+                // The old dialog still owns this list's native long-click feedback.
+                list.post {
+                    if (
+                        settingsDialog === owner &&
+                            view.isAttachedToWindow &&
+                            launcher.current() &&
+                            session?.splitEnabled() == false
+                    )
+                        appOrientation(app, pane)
+                }
+            } else session!!.report("App destination changed. Choose its pane again.")
             true
         })
         search.addTextChangedListener(
@@ -1612,9 +1665,7 @@ open class MainActivity : Activity() {
                 (WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
             )
-        val info = TextView(this)
-        info.setText(session!!.capabilities())
-        info.setTextSize(13f)
+        val info = label(session!!.capabilities(), 13)
         root.addView(info)
         val recommended = session!!.recommendedMonitorConfiguration()
         val recommendedW = recommended.width
@@ -1643,35 +1694,61 @@ open class MainActivity : Activity() {
                 " • " +
                 presets!![i]!![2] +
                 " UI DPI")
-        preset.setAdapter(
-            ArrayAdapter<String?>(this, android.R.layout.simple_spinner_dropdown_item, labels)
-        )
+        preset.adapter =
+            object :
+                ArrayAdapter<String?>(this, android.R.layout.simple_spinner_dropdown_item, labels) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val view = super.getView(position, convertView, parent) as TextView
+                    view.setTextColor(style!!.appearance.foreground)
+                    return view
+                }
+
+                override fun getDropDownView(
+                    position: Int,
+                    convertView: View?,
+                    parent: ViewGroup,
+                ): View {
+                    val view = super.getDropDownView(position, convertView, parent) as TextView
+                    view.setTextColor(style!!.appearance.foreground)
+                    return view
+                }
+            }
+        style!!.paint(preset) {
+            val palette = style!!.appearance
+            setPopupBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.fill(18)))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(palette.foreground)
+            (selectedView as? TextView)?.setTextColor(palette.foreground)
+        }
         root.addView(preset)
         val dimensions = EditText(this)
         dimensions.setTag("phone-display-size")
         dimensions.setSingleLine()
         dimensions.setHint("Desktop width × height (e.g. 1920x1200)")
+        style!!.editorColors(dimensions)
         root.addView(dimensions)
         val density = EditText(this)
         density.setTag("phone-display-dpi")
         density.setSingleLine()
         density.setInputType(2)
         density.setHint("UI DPI: 120–480")
+        style!!.editorColors(density)
         root.addView(density)
         preset.setOnItemSelectedListener(
             object : android.widget.AdapterView.OnItemSelectedListener {
                 public override fun onItemSelected(p: AdapterView<*>?, v: View?, i: Int, id: Long) {
-                    dimensions.setText(presets!![i]!![0].toString() + "x" + presets!![i]!![1])
-                    density.setText("" + presets!![i]!![2])
+                    val values = presets[i]!!
+                    dimensions.setText(getString(R.string.desktop_size_value, values[0], values[1]))
+                    density.setText(values[2].toString())
                 }
 
                 public override fun onNothingSelected(p: AdapterView<*>?) {}
             }
         )
-        val note = TextView(this)
-        note.setText(
-            "Different aspect ratios use Fit with bars. Dimensions swap for portrait. UI DPI controls text size, not physical monitor density."
-        )
+        val note =
+            label(
+                "Different aspect ratios use Fit with bars. Dimensions swap for portrait. UI DPI controls text size, not physical monitor density.",
+                14,
+            )
         root.addView(note)
         section(root, "APPLY")
         settingAction(
@@ -1720,16 +1797,18 @@ open class MainActivity : Activity() {
         private var anchorY: Float = 0.toFloat()
         private var fingers: Int = 0
         private var kind: Int = 0
-        private var scrollOwner: (() -> Boolean)? = null
+        private var scrollGesture: SessionService.PhoneScroll? = null
         private var scrollSwipe = false
         private var gestureScrollSpeed = 0f
         private var scrollSign = 1f
         private var multitouch: Boolean = false
         private var pinching: Boolean = false
         private var swiping: Boolean = false
+        private var swipeTravel = 0f
         private var down: Long = 0
         private var lastFrame: Long = 0
         private val paint: Paint = Paint(3)
+        private var palette = ControllerAppearance.DARK
 
         public override fun onGenericMotionEvent(event: MotionEvent?): Boolean {
             if (
@@ -1746,12 +1825,16 @@ open class MainActivity : Activity() {
 
         init {
             setBackgroundColor(Color.TRANSPARENT)
+            style!!.paint(this) {
+                palette = style!!.appearance
+                invalidate()
+            }
         }
 
         protected override fun onDraw(c: Canvas) {
             paint.setStyle(Paint.Style.STROKE)
             paint.setStrokeWidth(dp(1f).toFloat())
-            paint.setColor(Color.rgb(40, 40, 40))
+            paint.color = palette.border(40)
             c.drawRoundRect(
                 1f,
                 1f,
@@ -1762,7 +1845,7 @@ open class MainActivity : Activity() {
                 paint,
             )
             paint.setStyle(Paint.Style.FILL)
-            paint.setColor(Color.rgb(34, 34, 34))
+            paint.color = palette.border(34)
             var x = dp(22f)
             while (x < getWidth() - dp(12f)) {
                 {
@@ -1774,8 +1857,6 @@ open class MainActivity : Activity() {
                 }
                 x += dp(32f)
             }
-            paint.setTextSize(dp(11f).toFloat())
-            paint.setColor(Color.rgb(125, 125, 125))
         }
 
         private fun centerX(e: MotionEvent): Float {
@@ -1849,7 +1930,7 @@ open class MainActivity : Activity() {
             if ((pinching || swiping) && session != null) session!!.cancelPhoneInput()
             pinching = false
             swiping = false
-            scrollOwner = null
+            scrollGesture = null
             fingers = 0
             kind = 0
             multitouch = true
@@ -1857,12 +1938,20 @@ open class MainActivity : Activity() {
 
         private fun endSwipe() {
             if (swiping) {
-                if (scrollOwner?.invoke() == true)
-                    session!!.touch(1, floatArrayOf(anchorX), floatArrayOf(anchorY))
-                else session!!.cancelPhoneInput()
+                val gesture = scrollGesture
+                if (gesture?.current?.invoke() == true) {
+                    val phoneSlop = ViewConfiguration.get(context).scaledTouchSlop
+                    val appSlop =
+                        phoneSlop / resources.displayMetrics.density * session!!.dpi / 160f
+                    val terminal =
+                        if (gesture.target != null && swipeTravel < appSlop) {
+                            MotionEvent.ACTION_CANCEL
+                        } else MotionEvent.ACTION_UP
+                    session!!.swipeGesture(gesture, terminal, anchorX, anchorY)
+                } else session!!.cancelPhoneInput()
                 swiping = false
             }
-            scrollOwner = null
+            scrollGesture = null
         }
 
         public override fun onTouchEvent(e: MotionEvent?): Boolean {
@@ -1903,7 +1992,7 @@ open class MainActivity : Activity() {
                     session!!.cancelPhoneInput()
                     swiping = false
                 }
-                scrollOwner = null
+                scrollGesture = null
                 multitouch = true
                 fingers = e!!.getPointerCount()
                 session!!.log(
@@ -1975,8 +2064,13 @@ open class MainActivity : Activity() {
                             Math.hypot((x - startX).toDouble(), (y - startY).toDouble()) > dp(10f)
                         ) {
                             kind = 1
-                            scrollOwner = session!!.phoneScrollOwner()
-                            val profile = session!!.appProfile(session!!.activePackage.orEmpty())
+                            val gesture = session!!.capturePhoneScroll()
+                            if (gesture == null) {
+                                kind = 3
+                                return true
+                            }
+                            scrollGesture = gesture
+                            val profile = gesture.profile
                             scrollSwipe = profile.swipe
                             gestureScrollSpeed = profile.speed
                             scrollSign =
@@ -2001,40 +2095,55 @@ open class MainActivity : Activity() {
                             pinch(MotionEvent.ACTION_MOVE)
                         } else if (kind == 1) {
                             val direction = scrollSign
-                            if (scrollOwner?.invoke() != true) {
+                            val gesture = scrollGesture
+                            if (gesture?.current?.invoke() != true) {
                                 session!!.cancelPhoneInput()
                                 swiping = false
                                 kind = 3
                             } else if (scrollSwipe) {
                                 if (!swiping) {
-                                    val start = session!!.phoneSwipeAnchor()
-                                    if (start == null) {
-                                        kind = 3
-                                        return true
-                                    }
-                                    anchorX = start.first
-                                    anchorY = start.second
-                                    session!!.touch(0, floatArrayOf(anchorX), floatArrayOf(anchorY))
+                                    anchorX = gesture.x
+                                    anchorY = gesture.y
+                                    swipeTravel = 0f
+                                    session!!.swipeGesture(
+                                        gesture,
+                                        MotionEvent.ACTION_DOWN,
+                                        anchorX,
+                                        anchorY,
+                                    )
                                     swiping = true
                                 }
+                                val bounds = gesture.target?.geometry?.box
                                 anchorX =
                                     Geometry.clamp(
                                         (anchorX + (dx * 2f * direction * gestureScrollSpeed)),
-                                        1f,
-                                        (session!!.width() - 2).toFloat(),
+                                        bounds?.x?.toFloat() ?: 1f,
+                                        bounds?.let { (it.x + it.width - 1).toFloat() }
+                                            ?: (session!!.width() - 2).toFloat(),
                                     )
                                 anchorY =
                                     Geometry.clamp(
                                         (anchorY + (dy * 2f * direction * gestureScrollSpeed)),
-                                        1f,
-                                        (session!!.height() - 2).toFloat(),
+                                        bounds?.y?.toFloat() ?: 1f,
+                                        bounds?.let { (it.y + it.height - 1).toFloat() }
+                                            ?: (session!!.height() - 2).toFloat(),
                                     )
-                                session!!.touch(2, floatArrayOf(anchorX), floatArrayOf(anchorY))
+                                swipeTravel =
+                                    maxOf(
+                                        swipeTravel,
+                                        kotlin.math.hypot(anchorX - gesture.x, anchorY - gesture.y),
+                                    )
+                                session!!.swipeGesture(
+                                    gesture,
+                                    MotionEvent.ACTION_MOVE,
+                                    anchorX,
+                                    anchorY,
+                                )
                             } else
-                                session!!.wheelWithSpeed(
+                                session!!.wheelGesture(
+                                    gesture,
                                     -dx / 35 * direction,
                                     -dy / 35 * direction,
-                                    gestureScrollSpeed,
                                 )
                         }
                     }

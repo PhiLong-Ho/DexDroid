@@ -17,7 +17,7 @@ Baseline FR-036 maps to DX-AUDIO-001; setup guidance also updates DX-SETUP-001.
 ### User Story 1 - Select session media output (Priority: P1)
 
 As a desktop user, I choose my monitor, phone speaker or connected headphones
-from Audio and can tell my requested setting from Android's reported route.
+from Levels and can tell my requested setting from Android's reported route.
 
 **Why this priority**: Connection order must not determine the only available choice.
 
@@ -26,21 +26,21 @@ select actual outputs and verify playback routing, then release the override.
 
 **Acceptance Scenarios**:
 
-1. **Given** capable shell access and connected audio sinks, **When** Audio opens,
+1. **Given** capable shell access and connected audio sinks, **When** Levels opens,
    **Then** both surfaces list the same System and actual output choices.
 2. **Given** default media playback, **When** a sink is chosen, **Then** pending is
    visible until a confirmed policy result, with the anticipated route separately
    labelled; actual playback requires separate verification.
 3. **Given** an owned override, **When** System or Stop is chosen, **Then** the
    original preferred policy is restored if no later external change is observed.
-4. **Given** denied capability or a display without an audio sink, **When** Audio
+4. **Given** denied capability or a display without an audio sink, **When** Levels
    opens, **Then** the limitation is explicit and no route success is invented.
 5. **Given** a live session, **When** controller, display or split layout changes,
    **Then** the session preference remains; a new session starts with System.
 6. **Given** an explicit endpoint, **When** it disappears, **Then** the owned override is released where possible, System is
    reported with a disconnected notice, and reconnect does not silently reselect it.
 
-7. **Given** either Audio picker, **When** Refresh outputs is used, **Then** a
+7. **Given** either Display & Audio panel, **When** Refresh outputs is used, **Then** a
    visible enabled full-width action refreshes outputs and retains the picker;
    its bounds remain usable in all tested rotations and Fit.
 
@@ -51,14 +51,26 @@ select actual outputs and verify playback routing, then release the override.
 - Cleanup after app-owner death is attempted while helper lives. Helper crash,
   lost privilege and non-atomic policy comparison can leave cleanup uncertain.
 - Phone media also follows the default; app-explicit outputs/casts can override it.
-- No calls, microphone routing, volume, root, Bluetooth toggles or fake disconnections.
+- No calls, microphone routing, hardware panel writes, root, Bluetooth toggles or fake disconnections.
 - Android 11/12 AOSP shell may lack routing privilege; version alone proves nothing.
 
 ## Experience review
 
 Expert `/root/audio_ui_preflight` reviewed existing source and historical private
-captures. User explicitly delegated the best design. Add Audio as the fourth
-same-height action, preserving pad space; also Settings > Audio output.
+captures. User explicitly delegated the best design. Use Levels as the fourth
+same-height action, preserving pad space; also Settings > Display & Audio.
+
+### Levels acceptance
+
+- Drag Monitor dimming on either surface. The entire external frame darkens
+  immediately up to 70%. Keep the phone and input mapping unchanged. Reset from
+  the other surface. Preserve across layout changes and clear on Stop or disconnect.
+- Commit a media slider change, mute or unmute with a single identifiable route
+  on Android 13+. Read Android's music stream back. Never replay a level change
+  on reconnect, route selection or Stop. Show unavailable for fixed, unknown or
+  ambiguous routes and older Android. Output policy availability is independent.
+- Keep both controls and Refresh outputs reachable by scrolling, keyboard and
+  touch. Search by volume, brightness, HDMI or the previous title.
 Use the shared monochrome radio rows and navigation. Root shortcut dismisses on
 confirmed selection; nested picker returns one level. Pending selection retains
 Back/X; failure stays open. System restores/releases DexDroid policy. Show
@@ -67,7 +79,7 @@ renders are acceptance obligations, not already approved baselines.
 
 ```mermaid
 flowchart LR
-    Audio[Audio shortcut or Settings] --> Discover[Check capability and outputs]
+    Audio[Levels or Settings] --> Discover[Check capability and outputs]
     Discover --> Choice[System or actual output]
     Discover --> Unsupported[Explain unavailable capability]
     Choice --> Pending[Switching]
@@ -93,6 +105,10 @@ and final implementation review remain separate from actual playback acceptance.
   observed owned override on System/Stop/disconnect, with honest cleanup limits.
 - **FR-003** (DX-SETUP-001): Explain Shizuku's bootstrap/debugging boundaries;
   no permanent runtime privilege grant or banking compatibility promise.
+
+- **FR-004** (DX-AUDIO-001): Both controllers share session-only external
+  dimming, Android media volume and mute. Keep the panel open on level edits,
+  and preserve independent availability and lifetimes as specified above.
 
 ### Key Entities
 

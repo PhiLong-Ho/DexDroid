@@ -10,6 +10,14 @@ Source entry points: [MainActivity.kt](../../../app/src/main/kotlin/dev/dexdroid
 before changing behavior; this page is a high-level map, not an exhaustive call graph.
 Settings discovery adds [SettingsSearch.kt](../../../app/src/main/kotlin/dev/dexdroid/SettingsSearch.kt)
 and [SettingsSearchPanel.kt](../../../app/src/main/kotlin/dev/dexdroid/SettingsSearchPanel.kt).
+`SessionService` persists the single global [ControllerAppearance](../../../app/src/main/kotlin/dev/dexdroid/ControllerAppearance.kt)
+choice. Both controller activities handle `uiMode` without recreation. The
+service refreshes the live surfaces when Android changes night mode, using
+application resources for both displays. `ControllerStyle` initializes views
+with the resolved palette and records their
+paint actions. UI refresh repaints phone, menu, monitor and split decoration
+views when their palette changes. Display, focus and input ownership stay with
+the existing views and session paths.
 Phone-only `MainActivity.touchpadHelp` reuses the existing ControllerStyle reading
 blocks and [GuideDiagram](../../../app/src/main/kotlin/dev/dexdroid/GuideDiagram.kt)
 touchpad sketch in a native help dialog. It cancels Pad input before opening;
@@ -28,6 +36,10 @@ the queue stores no new destination or service state.
 flowchart TB
     Phone[MainActivity phone views] --> Commands[SessionService commands and state]
     Monitor[MonitorShell monitor views] --> Commands
+    Commands --> Theme[Saved appearance choice]
+    Theme --> Resolve[Resolve shared palette]
+    Android[Android night mode] --> Resolve
+    Resolve --> Style
     Style[ControllerStyle shared rows, icons and reading blocks] -.-> Phone
     Style -.-> Monitor
     Status[Shared status summary and Show or Hide details cue] --> Style
@@ -82,6 +94,16 @@ sequenceDiagram
     UI->>UI: Construct shared labeled rows or static guide blocks once
     UI->>S: Read current status and settings
     S-->>UI: Authoritative state for shared widgets
+    opt Appearance change
+        alt User selects a mode
+            User->>UI: Choose Follow system or a fixed palette
+            UI->>S: Save selection
+        else Android changes night mode
+            S->>S: Read application configuration if following
+        end
+        S-->>UI: Refresh current surfaces and split chrome
+        UI->>UI: Paint existing views and retain all current owners
+    end
     opt Settings search
         User->>UI: Edit query with native or local keys
         UI->>UI: Match metadata and filter existing row groups

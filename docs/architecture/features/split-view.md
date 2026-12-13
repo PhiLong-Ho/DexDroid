@@ -95,7 +95,8 @@ sequenceDiagram
             W-->>UI: Report destination changed without staging orientation or starting an app
         end
     end
-    W->>H: Stage fitted bounds and wait for layout
+    W->>W: Fill a matching slot or fit the oriented output aspect
+    W->>H: Stage app bounds and wait for layout
     W->>P: Fence input and resize if dimensions changed
     alt Still owned and app generation unchanged
         P-->>W: Native resize complete

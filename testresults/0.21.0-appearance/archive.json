@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "archive": "evidence.zip",
+  "archive_sha256": "024d9012dc56f035d4eb8c38494f45e89699325a37e560645d3d1ef11cc1e983",
+  "archive_bytes": 4625610,
+  "file_count": 156,
+  "raw_bytes": 8837029,
+  "created_utc": "2026-12-12T15:26:15.591128+00:00",
+  "context": {
+    "scope": "Private Android 16 appearance and help verification, host checks, synthetic renders and earlier attempts.",
+    "packaging_commit": "b18252f2a67df60135ab8421a1acdee4bc99ec05",
+    "packaging_tree_dirty": true
+  },
+  "storage": {
+    "kind": "local-only",
+    "path": "C:\\Workspace\\DexDroid\\artifacts\\evidence\\0.21.0-appearance\\evidence.zip"
+  }
+}

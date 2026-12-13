@@ -23,8 +23,15 @@ class SplitWorkspace(
     private val nativeKeyboardFocusMode = session!!.nativeKeyboardFocusMode
     private val secondary: TextureView?
     private val decoration: Array<FrameLayout?> = arrayOfNulls<FrameLayout?>(2)
+    private val decorationStyle = ControllerStyle(layer!!.context)
     private val empty: Array<IdleDesktop?> = arrayOfNulls<IdleDesktop?>(2)
     private val divider: View?
+
+    internal fun refreshAppearance() {
+        decoration.forEach { it?.let(decorationStyle::refreshAppearance) }
+        divider?.let(decorationStyle::refreshAppearance)
+    }
+
     private val main: Handler = Handler(Looper.getMainLooper()!!)
     private val input: ThreadPoolExecutor =
         ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue<Runnable?>(64))
@@ -33,6 +40,11 @@ class SplitWorkspace(
     private val appOwnerGenerations = AtomicLongArray(2)
     internal var selectionGeneration = 0L
         private set
+
+    internal var phoneScrollGeneration = 0L
+        private set
+
+    private val paneInputGeneration = LongArray(2)
 
     private val occupied: BooleanArray = BooleanArray(2)
     private val occupancyKnown = booleanArrayOf(false, false)
@@ -143,7 +155,9 @@ class SplitWorkspace(
         }
         divider = View(layer!!.getContext())
         divider!!.setTag("split-divider")
-        divider!!.setBackgroundColor(Color.rgb(45, 45, 45))
+        decorationStyle.paint(divider!!) {
+            setBackgroundColor(decorationStyle.appearance.border(45))
+        }
         divider!!.setContentDescription(
             "Resize split panes; use Layout settings for accessible presets"
         )
@@ -1376,7 +1390,7 @@ class SplitWorkspace(
         route(event!!, true)
     }
 
-    fun phoneTouch(action: Int, xs: FloatArray?, ys: FloatArray?) {
+    fun phoneTouch(action: Int, xs: FloatArray?, ys: FloatArray?, scrollPane: Int? = null) {
         if (
             (!current() ||
                 session!!.busy ||
@@ -1415,50 +1429,59 @@ class SplitWorkspace(
                 InputDevice.SOURCE_TOUCHSCREEN,
                 0,
             )
-        route(event!!, true)
+        route(event!!, true, scrollPane)
         event!!.recycle()
     }
 
-    fun wheel(horizontal: Float, vertical: Float, speed: Float = session!!.scrollSpeed()) {
-        if (!current() || session!!.busy || physicalActive()) return
-        val pane = layout!!.selected
-        val (anchorX, anchorY) = selectedScrollAnchor(session.cx, session.cy) ?: return
-        val geometry = paneGeometry(pane)
-        val box = geometry.box
-        val (x, y) = geometry.point(anchorX, anchorY)
+    internal data class ScrollTarget(
+        val pane: Int,
+        val pkg: String,
+        val geometry: PaneGeometry,
+        val current: () -> Boolean,
+    )
+
+    internal fun wheel(
+        target: ScrollTarget,
+        x: Float,
+        y: Float,
+        horizontal: Float,
+        vertical: Float,
+    ) {
+        val box = target.geometry.box
+        val (localX, localY) = target.geometry.point(x, y)
         sendMotion(
-            pane,
+            target.pane,
             InputEvents.wheel(
-                Geometry.clamp(x, 0f, (box.width - 1).toFloat()),
-                Geometry.clamp(y, 0f, (box.height - 1).toFloat()),
-                horizontal * speed,
-                vertical * speed,
+                Geometry.clamp(localX, 0f, (box.width - 1).toFloat()),
+                Geometry.clamp(localY, 0f, (box.height - 1).toFloat()),
+                horizontal,
+                vertical,
             )!!,
         )
     }
 
-    internal fun selectedScrollOwner(): () -> Boolean {
-        val pane = selected()
-        val owner = appOwnerGeneration(pane)
-        val selection = selectionGeneration
-        return {
-            current() && selectionGeneration == selection && appOwnerGeneration(pane) == owner
-        }
-    }
-
-    internal fun selectedScrollAnchor(x: Float, y: Float): Pair<Float, Float>? {
-        val pane = selected()
+    internal fun scrollTarget(x: Float, y: Float): ScrollTarget? {
         val width = session!!.appWidth()
         val height = session.appHeight()
-        if (visibleApp(pane) == null || paneResize?.pane == pane || !insideAppViewport(x, y))
-            return null
-        val target = layout!!.hit(x, y, width, height, gap())
-        val content = paneGeometry(pane).box
-        if (target == pane) {
-            if (!content.contains(x, y)) return null
-            if (!dividerHit(x, y, width, height)) return x to y
+        if (!insideAppViewport(x, y) || dividerHit(x, y, width, height)) return null
+        val pane = layout!!.hit(x, y, width, height, gap())
+        if (pane < 0 || paneResize?.pane == pane || phonePane >= 0 || dividerHeld) return null
+        val pkg = visibleApp(pane)?.packageName ?: return null
+        val geometry = paneGeometry(pane)
+        if (!geometry.box.contains(x, y)) return null
+        val display = displayId(pane)
+        val owner = appOwnerGeneration(pane)
+        val selection = selectionGeneration
+        val generation = phoneScrollGeneration
+        val paneGeneration = paneInputGeneration[pane]
+        return ScrollTarget(pane, pkg, geometry) {
+            current() &&
+                displayId(pane) == display &&
+                selectionGeneration == selection &&
+                phoneScrollGeneration == generation &&
+                paneInputGeneration[pane] == paneGeneration &&
+                appOwnerGeneration(pane) == owner
         }
-        return (content.x + content.width / 2f) to (content.y + content.height / 2f)
     }
 
     private fun paneGeometry(pane: Int): PaneGeometry =
@@ -1487,7 +1510,7 @@ class SplitWorkspace(
         return layout!!.dividerGrab(width, height, gap(), grab).contains(x, y)
     }
 
-    private fun route(event: MotionEvent, phone: Boolean) {
+    private fun route(event: MotionEvent, phone: Boolean, scrollPane: Int? = null) {
         val action = event.getActionMasked()
         val w = session!!.appWidth()
         val h = session!!.appHeight()
@@ -1497,7 +1520,9 @@ class SplitWorkspace(
                 return
             }
         }
-        if (action == MotionEvent.ACTION_DOWN) {
+        if (action == MotionEvent.ACTION_DOWN && scrollPane != null) {
+            phonePane = scrollPane
+        } else if (action == MotionEvent.ACTION_DOWN) {
             if (phone) cancelPhone()
             else {
                 cancelPhysical()
@@ -1620,6 +1645,7 @@ class SplitWorkspace(
     }
 
     fun cancelPhone() {
+        phoneScrollGeneration++
         cancelContact(true)
     }
 
@@ -1711,6 +1737,7 @@ class SplitWorkspace(
     }
 
     private fun cancelPaneInput(pane: Int) {
+        paneInputGeneration[pane]++
         if (phonePane == pane || (uiPane == pane && uiPhone)) cancelPhone()
         if (physicalPane == pane || (uiPane == pane && !uiPhone)) cancelPhysical()
         cancelKeys(pane)

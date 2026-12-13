@@ -9,21 +9,15 @@ internal class ProtectedScreenGuide {
         @JvmField
         val TEXT: String? =
             ("Why the screen is blank\n" +
-                "Some apps protect individual windows from screenshots and external capture. " +
-                "DexDroid cannot show those windows through its current display connection. " +
-                "This can include Chrome incognito, but detection does not identify private browsing.\n\n" +
-                "Optional Chrome workaround\n" +
-                "1. Open a normal Chrome tab on the phone.\n" +
-                "2. Enter chrome://flags/#incognito-screenshot\n" +
-                "3. Set Incognito Screenshot to Enabled, then tap Relaunch.\n" +
-                "4. Reopen Chrome through DexDroid and test a new incognito tab.\n\n" +
+                "Android can block protected windows. A blank screen alone does not confirm protection. Detection does not identify private browsing.\n\n" +
                 "Privacy consequence\n" +
-                "This allows incognito screenshots and thumbnails throughout Chrome, not only in DexDroid. " +
-                "DexDroid never changes this setting for you.\n\n" +
+                "This optional Chrome setting allows incognito screenshots and thumbnails throughout Chrome.\n\n" +
+                "Optional Chrome workaround\n" +
+                "1. On the phone, open chrome://flags/#incognito-screenshot in a regular tab.\n" +
+                "2. Set Incognito Screenshot to Enabled and tap Relaunch.\n" +
+                "3. Reopen Chrome through DexDroid and try a new incognito tab.\n\n" +
                 "Undo\n" +
-                "Return to the same flag, choose Default, then Relaunch.\n\n" +
-                "The flag may be missing or managed by your organization. This workaround is not guaranteed. " +
-                "Other protected apps may have no supported workaround. A black screen alone is not proof of protection.")
+                "Set the flag to Default and tap Relaunch. The flag may be unavailable and the workaround is not guaranteed.")
 
         @JvmStatic
         fun add(style: ControllerStyle, parent: LinearLayout, prefix: String?) {

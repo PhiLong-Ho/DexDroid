@@ -1,0 +1,82 @@
+{
+  "scope": "Author-inspected synthetic Android 16 emulator appearance and guide captures. Monitor images span all four rotations. The ZIP remains private. Hardware and golden baselines were outside this check.",
+  "product_apk_sha256": "0fcf56f48abf8ccf10324ae1bcbd1211a70b989fd28e35e43a025b99161587b3",
+  "runs": [
+    {
+      "suite": "appearance",
+      "run_id": "20261212T152045.966668Z",
+      "archive_descriptor": "../../testresults/0.21.0-appearance/archive.json",
+      "archive_sha256": "024d9012dc56f035d4eb8c38494f45e89699325a37e560645d3d1ef11cc1e983",
+      "captures": [
+        {
+          "path": "20261212T152045.966668Z/appearance/submenu-acceptance/phone-appearance-1.png",
+          "sha256": "5ed4f8bb2cfe6a10c3d8862670bb550dd32c293d52144bac7f45642c440593fb"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/submenu-acceptance/phone-appearance-2.png",
+          "sha256": "135d372614aa7786a3c84616ea4ffbda1d37677a9fc2a3a4ff5dec7a6c5bc5a1"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/submenu-acceptance/phone-user-guide.png",
+          "sha256": "c6e8a87915bedaed30b8b872588248d6972b888bafe2dff585685c116ea42231"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/submenu-acceptance/phone-shizuku-setup.png",
+          "sha256": "a38d713b2bde1261a2ca0996fbdceaf8a1e2b2b365c7e285ebc90cd757a5028d"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/submenu-acceptance/phone-guide-touchpad.png",
+          "sha256": "deb6261d7fcc67a8d3a5b64566cae519341bd1701dab7717d33f789c01a722f6"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/appearance-1-r0.png",
+          "sha256": "e54bb45f81769901a64850200442b1a38e8ee77b1048ac1644990697a4d4881f"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/appearance-2-r0.png",
+          "sha256": "99b6ce15731cf36c4872494e22ff5ab4e2448a104058ec607b6e7ca469e964c7"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/guide-light-r0.png",
+          "sha256": "69ab1bad43357e230baadd602405129c5976d2382766bc6806cdcd81136257f1"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/appearance-1-r1.png",
+          "sha256": "6d33679d92aa5be909d2ca1fcc7642a884a6c589c8e1aa8efd7476d62f287f05"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/appearance-2-r1.png",
+          "sha256": "39c40c60949e80bdb93c73160248f0038e37c6aeb085239c6407cbb22d878fc9"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/guide-light-r1.png",
+          "sha256": "91688ba342ea6df8497c44fc4334d1bb0d8481dc36e728862eacde4be7c8bf28"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/appearance-1-r2.png",
+          "sha256": "8e143f742e702c99d96fa59b4bdc6844cf5970720df6c5d9150e5836838dc201"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/appearance-2-r2.png",
+          "sha256": "02fc1f52dfa859c92cc0a6178865033a3412f871167112d822372b6ee852f4dd"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/guide-light-r2.png",
+          "sha256": "58f1cf5fa846cfe39682d64dd5cea7c4572eb0b090db59f1e3feeb8279d5c6a0"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/appearance-1-r3.png",
+          "sha256": "944342f7a31da90650dec756c418845aa65e8db7144ddca5bd129de205f9fe3e"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/appearance-2-r3.png",
+          "sha256": "bb2bcb4eb4b939db01cb426d694389b0960b6ca2d549cb3fd9a21c98afa61ffe"
+        },
+        {
+          "path": "20261212T152045.966668Z/appearance/menu-text-acceptance/guide-light-r3.png",
+          "sha256": "f2e2df705da515ff8fc4ba1fcc982b554e05c58aeeb7ecffdbec76586e78efe2"
+        }
+      ]
+    }
+  ]
+}

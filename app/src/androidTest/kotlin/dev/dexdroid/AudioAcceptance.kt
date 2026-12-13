@@ -298,14 +298,14 @@ internal class AudioAcceptance(private val runner: Instrumentation) {
                     .performClick()
             }
             await("phone Settings opens") { phone.controllerMenu()?.isShowing == true }
-            clickText(phone.controllerMenu()!!.window!!.decorView, "Audio output")
+            clickText(phone.controllerMenu()!!.window!!.decorView, "Display & Audio")
             await("nested phone Audio title") {
                 phone
                     .controllerMenu()
                     ?.window
                     ?.decorView
                     ?.findViewWithTag<TextView>("phone-menu-title")
-                    ?.text == "Audio output"
+                    ?.text == "Display & Audio"
             }
             click(phone.controllerMenu()!!.window!!.decorView, "phone-menu-up")
             await("Audio Up returns to Settings") {
@@ -320,6 +320,28 @@ internal class AudioAcceptance(private val runner: Instrumentation) {
             click(phoneRoot(), "phone-audio")
             await("phone audio picker ready") { phone.controllerMenu()?.isShowing == true }
             refreshAction(phone.controllerMenu()!!.window!!.decorView, "phone")
+            main {
+                val root = phone.controllerMenu()!!.window!!.decorView
+                val slider = root.findViewWithTag<android.widget.SeekBar>("phone-dim")
+                check(slider.isEnabled && slider.max == 70, "phone dimming range")
+                val args =
+                    android.os.Bundle().apply {
+                        putFloat(
+                            android.view.accessibility.AccessibilityNodeInfo
+                                .ACTION_ARGUMENT_PROGRESS_VALUE,
+                            35f,
+                        )
+                    }
+                check(
+                    slider.performAccessibilityAction(
+                        android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+                            .ACTION_SET_PROGRESS
+                            .id,
+                        args,
+                    ) && session.monitorDimming == 35,
+                    "accessible dimming adjusts live",
+                )
+            }
             shot("phone-audio-system")
             click(phone.controllerMenu()!!.window!!.decorView, "phone-audio-${speaker.key}")
             await("speaker preference confirmed") {
@@ -334,6 +356,17 @@ internal class AudioAcceptance(private val runner: Instrumentation) {
                 "audio shortcut preserves touchpad bounds",
             )
             openMonitorAudio()
+            main {
+                val root = session.monitorShellView()!!
+                val slider = root.findViewWithTag<android.widget.SeekBar>("monitor-dim")
+                check(slider.progress == 35, "monitor reflects phone dimming after output change")
+                root.findViewWithTag<View>("monitor-dim-action").performClick()
+                check(
+                    slider.progress == 0 && session.monitorDimming == 0,
+                    "monitor reset retains picker",
+                )
+                session.dimMonitor(20)
+            }
             shot("monitor-audio-speaker-r0", true)
             main {
                 val group =
@@ -429,6 +462,7 @@ internal class AudioAcceptance(private val runner: Instrumentation) {
                     !session.audioState().pending &&
                     session.audioState().selected.isEmpty()
             }
+            check(session.monitorDimming == 0, "Stop clears dimming")
             main { session.rotate(originalRotation, false) }
             await("restore rotation") { !session.busy }
             return results.toString()
