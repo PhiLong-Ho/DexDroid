@@ -1,5 +1,24 @@
 # Change: Session media output and Shizuku boundaries
 
+## Volume cancellation correction
+
+Final review /root/release_b identified an Android cancellation path. Physical
+takeover in MonitorShell dispatches CANCEL and SeekBar can call its stop
+callback even when a drag was interrupted. FR-036 now requires a real release.
+UI preflight /root/cancel_ui and architecture preflight /root/cancel_arch
+approved restoring the last observed value on cancel. Existing controls,
+focus and live dimming keep their behavior. This corrects the original
+release-only interaction with no new layout or user choice.
+
+| Interaction | Acceptance |
+| --- | --- |
+| Touchpad drag and monitor takeover | Cancel restores the observed slider, label and accessible value without a write. |
+| Route change, disable or detach | Discard the captured origin even when native stop is skipped. |
+| Fresh drag, keyboard and accessibility | One valid release commits once. Discrete changes submit immediately. |
+
+AudioAcceptance.run uses the production widget with a fake edit sink.
+The owner requested no repeat device tests. Execution is unverified.
+
 ## Display & Audio extension
 
 FR-036 and DX-AUDIO-001. UI preflight /root/levels_ui and architecture

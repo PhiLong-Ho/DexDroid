@@ -69,6 +69,8 @@ same-height action, preserving pad space; also Settings > Display & Audio.
   on Android 13+. Read Android's music stream back. Never replay a level change
   on reconnect, route selection or Stop. Show unavailable for fixed, unknown or
   ambiguous routes and older Android. Output policy availability is independent.
+- Interrupt a volume drag with physical takeover. Restore the preview without a
+  write. A normal release submits once. Keys and accessibility actions stay immediate.
 - Keep both controls and Refresh outputs reachable by scrolling, keyboard and
   touch. Search by volume, brightness, HDMI or the previous title.
 Use the shared monochrome radio rows and navigation. Root shortcut dismisses on

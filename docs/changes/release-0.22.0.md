@@ -1,3 +1,5 @@
+> Historical candidate only. No release was published. All publication plans and approvals below are superseded by [0.22.1](release-0.22.1.md).
+
 # DexDroid 0.22.0 release scope
 
 Version code 55 follows v0.21.0 (b18252f). This is a version and delivery
@@ -31,7 +33,7 @@ on the test host with no promised external retention. Current release assets
 follow the [delivery contract](../RELEASING.md). Shared behavior will be
 compared with the companion repository independently after merge.
 
-## Release architecture approval
+## Initial architecture approval for the superseded candidate
 
 Approved by /root/public_arch_final at 2026-12-13T15:04:38Z for 0.22.0 (55)
 from v0.21.0 b18252f2a67df60135ab8421a1acdee4bc99ec05.
@@ -57,3 +59,47 @@ instrumentation installs and the above gaps remain. The owner requested no
 reruns. Keyboard and acoustic coverage are incomplete. No release or digest
 exclusion changed. Final reviews and protected CI, signing, privacy, report
 and archive gates remain required.
+
+## Public CI wrapper correction
+
+[Host lint](https://github.com/PhiLong-Ho/DexDroid/actions/runs/49125813742)
+on d740efe reported one AndroidGradlePluginVersion error for Gradle 8.14.8.
+Pin 8.14.9 and its [distribution checksum](https://services.gradle.org/distributions/gradle-8.14.9-bin.zip.sha256).
+The existing wrapper JAR matches the [official digest](https://services.gradle.org/distributions/gradle-8.14.9-wrapper.jar.sha256).
+Task-level runtime impact is nil. No changes to the app, plugins, lint baseline,
+permissions, workflows, signing or evidence contract. The build tool update
+requires renewed release reviews and current host checks. The initial approval
+above covers the old snapshot only.
+
+## Release architecture approval
+
+Approved by /root/wrapper_arch at 2026-12-13T15:15:38Z for 0.22.0 (55)
+from v0.21.0 b18252f2a67df60135ab8421a1acdee4bc99ec05.
+Tree before this attestation 545238b966b162e14d066237cd0933a6627b3da6,
+digest 5fa79daa732689be9254abc2c0b051c8550d0a7b0679086a7d3b435bfd96eb01.
+No architecture blockers remain.
+
+The reviewer inspected the cumulative diff, source, system, component and
+feature diagrams, spec, requirements, JVM and device test sources, linked
+evidence and workflows. Diagrams agree materially. SessionService retains
+ownership. Split uses shell priority, fitted cursor targeting, display and
+generation checks, cancellation and resize rollback. Deferred transitions
+preserve native feedback. Shared repaint and field-specific preferences
+preserve owners and legacy values without migration.
+
+Split input is bounded at 64. The general executor remains unbounded with
+selective shedding. Levels bounds serial audio work to one operation plus
+one edit. Dimming resets on teardown. Media edits use MODIFY_AUDIO_SETTINGS,
+route and range checks, invalidation and readback separate from shell policy.
+Route comparison and write are not atomic. An executing Binder call cannot
+be canceled. Interrupted slider gestures, disconnects and latency need
+further coverage.
+
+The reviewer confirmed both Gradle checksums and only the wrapper and two
+documentation changes since d740efe. No plugin, lint baseline, signing,
+workflow, digest exclusion or delivery contract changes. All seven local
+archive hashes matched. No raw captures or private playback assets entered
+the candidate. Earlier timeouts, focus retry, canceled attempts, companion
+evidence and the hardware, accessibility, acoustic and performance gaps above
+remain. No tests rerun at owner request. Fresh final reviewers, protected host,
+privacy, signed asset, report and archive verification are required.

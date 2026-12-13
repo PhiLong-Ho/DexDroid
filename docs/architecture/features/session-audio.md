@@ -4,7 +4,8 @@
 
 ## Scope and source
 
-[LevelsPanel](../../../app/src/main/kotlin/dev/dexdroid/LevelsPanel.kt) shares
+[MediaVolumeSlider](../../../app/src/main/kotlin/dev/dexdroid/MediaVolumeSlider.kt)
+keeps a local preview until a valid release. [LevelsPanel](../../../app/src/main/kotlin/dev/dexdroid/LevelsPanel.kt) shares
 [SessionLevels](../../../app/src/main/kotlin/dev/dexdroid/SessionLevels.kt)
 and [MediaLevel](../../../app/src/main/kotlin/dev/dexdroid/MediaLevel.kt).
 [SessionService](../../../app/src/main/kotlin/dev/dexdroid/SessionService.kt)
@@ -66,12 +67,16 @@ sequenceDiagram
     participant A as Android audio policy
     participant F as Monitor frame
     U->>F: Dim live or reset
-    U->>C: Commit volume or mute
+    alt Volume drag canceled or interrupted
+        U->>U: Discard preview and show observed level without a write
+    else Valid explicit edit
+    U->>C: Commit on release, key, accessibility adjustment or mute
     C->>A: Verify current route and range
     opt Current session and matching snapshot
         C->>A: Change media stream and read back
     end
     C-->>U: Observed level or unavailable
+    end
     U->>C: Current session requests output
     C->>R: Begin with epoch and owner Binder
     R->>A: Probe shell permission and required APIs then resolve MEDIA

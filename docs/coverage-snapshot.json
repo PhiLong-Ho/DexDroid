@@ -2,7 +2,7 @@
   "schema_version": 1,
   "test_sources": {
     "app/src/androidTest/kotlin/dev/dexdroid/AudioAcceptance.kt": {
-      "sha256": "6ba2ee26a77241f47b2bb75cca69ddd3b6ee2608cb0a9264abc000b26ca21922",
+      "sha256": "7aeab360b192758f170bfbccf1671e67a04b3dd37e7a7d9c2dd627e968cc0c66",
       "cases": [
         "run"
       ]

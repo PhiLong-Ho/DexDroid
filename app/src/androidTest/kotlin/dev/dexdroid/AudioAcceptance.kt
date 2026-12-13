@@ -245,6 +245,65 @@ internal class AudioAcceptance(private val runner: Instrumentation) {
         refreshAction(session.monitorShellView()!!, "monitor")
     }
 
+    /** Exercise the production widget with a recording sink, without touching real audio. */
+    private fun sliderGestures() = main {
+        val slider = MediaVolumeSlider(phone)
+        slider.layout(0, 0, 1000, 160)
+        val edits = mutableListOf<Int>()
+        var preview: Int? = null
+        slider.preview = { preview = it }
+        slider.commit = { _, value -> edits.add(value) }
+        val original = MediaLevel(1, 9, 0, 100, 50, false)
+        slider.showLevel(original, true)
+        val time = SystemClock.uptimeMillis()
+        fun touch(action: Int, x: Float) {
+            val event = MotionEvent.obtain(time, SystemClock.uptimeMillis(), action, x, 80f, 0)
+            try {
+                slider.dispatchTouchEvent(event)
+            } finally {
+                event.recycle()
+            }
+        }
+        touch(MotionEvent.ACTION_DOWN, 500f)
+        touch(MotionEvent.ACTION_MOVE, 850f)
+        check(preview != 50 && edits.isEmpty(), "drag only previews")
+        touch(MotionEvent.ACTION_CANCEL, 0f)
+        check(
+            edits.isEmpty() && slider.progress == 50 && preview == 50,
+            "takeover restores observed volume without writing",
+        )
+        touch(MotionEvent.ACTION_DOWN, 850f)
+        slider.showLevel(null, false)
+        slider.showLevel(original, true)
+        touch(MotionEvent.ACTION_UP, 800f)
+        check(
+            edits.isEmpty() && slider.progress == 50,
+            "invalidated drag cannot write after re-enable",
+        )
+        touch(MotionEvent.ACTION_DOWN, 500f)
+        touch(MotionEvent.ACTION_MOVE, 830f)
+        touch(MotionEvent.ACTION_UP, 830f)
+        check(edits.size == 1 && edits.first() > 50, "fresh volume release writes once")
+        slider.onKeyDown(
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT),
+        )
+        check(edits.size == 2, "keyboard adjustment remains immediate")
+        val extra =
+            Bundle().apply {
+                putFloat(
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,
+                    25f,
+                )
+            }
+        slider.performAccessibilityAction(
+            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS
+                .id,
+            extra,
+        )
+        check(edits.size == 3 && edits.last() == 25, "accessibility adjustment remains immediate")
+    }
+
     fun run(): String {
         val latch = CountDownLatch(1)
         val binding =
@@ -257,6 +316,7 @@ internal class AudioAcceptance(private val runner: Instrumentation) {
                 override fun onServiceDisconnected(name: ComponentName?) {}
             }
         phone = DeviceTestSupport.startPhone(runner) as MainActivity
+        sliderGestures()
         check(
             runner.targetContext.bindService(
                 Intent(runner.targetContext, SessionService::class.java),

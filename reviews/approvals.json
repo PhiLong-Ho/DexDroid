@@ -1,22 +1,22 @@
 {
   "schema_version": 1,
-  "candidate_sha256": "9d5391c521bc9a462ef63001599592e1fa11ef44570b7155315d006f165497d5",
+  "candidate_sha256": "89c6d4a593872e8639cbd8b92af563c61d7f86624f07706f800f935fcb73a511",
   "reviews": [
     {
-      "agent_id": "/root/pub_review_a",
+      "agent_id": "/root/pub221_final1",
       "fresh_agent": true,
       "verdict": "approve",
-      "reviewed_at": "2026-12-13T15:08:01Z",
-      "scope": "Staged public 0.22.0 from v0.21.0, architecture delta, split input and rotation, holds, profiles, appearance, Levels, tests, diagrams, privacy and release evidence.",
-      "summary": "Approved exact candidate, attestation-only delta and seven archive hashes. No raw captures or private artwork. Canceled slider drags, keyboard focus, route changes, companion-only Levels and incomplete hardware coverage remain gaps. No reruns. CI still required."
+      "reviewed_at": "2026-12-13T15:33:29Z",
+      "scope": "Public 0.22.1 cumulative from v0.21.0 including delta after d740efe, spec, architecture, Levels and audio cancellation, split geometry and input, launcher holds, appearance, tests, coverage, evidence, privacy and delivery.",
+      "summary": "Approved with no blockers. Confirmed both digests, attestation-only delta and seven archive hashes. No retests. Physical takeover, mid-drag route, detach, broader device and performance gaps remain, along with historical timeouts and companion-only Levels observations. Protected CI, privacy, signing, report and archive checks required."
     },
     {
-      "agent_id": "/root/pub_review_b",
+      "agent_id": "/root/pub221_final2",
       "fresh_agent": true,
       "verdict": "approve",
-      "reviewed_at": "2026-12-13T15:07:55Z",
-      "scope": "Public 0.22.0 staged changes since b18252f, UI and lifecycle, split input ownership, audio concurrency, launcher, appearance, requirements, coverage, architecture, evidence, privacy and delivery.",
-      "summary": "Approved exact digest, architecture-only delta and seven archive hashes. Relied on owner acceptance and release request. No blockers. Input timeouts, phone retry, companion observations and remaining Fit, rotation, keyboard, accessibility, Bluetooth, hotplug, acoustic and performance gaps remain. No reruns."
+      "reviewed_at": "2026-12-13T15:33:35Z",
+      "scope": "Public 0.22.1 cumulative since b18252f including delta after d740efe, requirements and coverage, UI and architecture, split input and sizing, launcher and settings, themes, dimming, media cancellation, concurrency, tests, evidence, privacy and delivery.",
+      "summary": "Approved. No blockers. Confirmed pre-attestation digest, sole attestation addition and seven local archive hashes. No retests. Physical takeover, route races, detach, full device, accessibility and performance remain unverified. Nonatomic route comparison and in-flight Binder limits persist. Host, signing, privacy, report and archive checks required."
     }
   ]
 }

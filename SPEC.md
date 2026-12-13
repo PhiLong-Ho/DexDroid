@@ -1003,7 +1003,9 @@ inspect the published assets, signatures, checksums and changelog-derived notes.
   and disconnect clear it. It MUST NOT change panel hardware or phone brightness.
   Explicit media volume and mute actions affect Android's current music stream
   and persist after Stop. Never replay them on route changes or reconnect.
-  Reject stale requests and verify writes asynchronously. Unavailable or fixed
+  A media slider drag only commits on release. Cancellation, including physical
+  takeover, restores the observed value without a media write. Keyboard and
+  accessibility actions remain immediate. Reject stale requests and verify writes asynchronously. Unavailable or fixed
   volume MUST NOT block dimming or output selection. Level changes stay in place. During a desktop
   session, users MAY select System or an available individual media output
   (monitor audio, speaker, headphones or Bluetooth when supported). The selection
